@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-LXAoTKJjnKHGwrxOX9CU4MfFNfraKYpy+KVBY1FM+Fc='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why APEX Can't Connect to an API</title>
+<meta name="description" content="The six checks between an Oracle APEX REST data source and another system: whitelist, TLS version, certificate and more, with the error each one gives and who can fix it.">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--fg:#1c2530;--muted:#5d6876;--line:#d6dce3;--chip:#eef1f4;--a:#0b6a85;--a-soft:#e1eff4;--hot:#c46f00;--hot-soft:#fff0d9;--ok:#23804f;--ok-soft:#e3f5e8;--bad:#b42318;--bad-soft:#fde8e8;--on-a:#fff;
+  --you:#0b6a85;--dba:#c46f00;--adm:#7a4fb5;--out:#6a7584;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme="dark"]{--bg:#0d1117;--panel:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--chip:#21262d;--a:#56b7d2;--a-soft:#122f39;--hot:#ffb547;--hot-soft:#3a2a12;--ok:#5cc48b;--ok-soft:#10301b;--bad:#ff7b72;--bad-soft:#3d1518;--on-a:#0d1117;
+  --you:#56b7d2;--dba:#ffb547;--adm:#c39bff;--out:#8b949e}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0d1117;--panel:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--chip:#21262d;--a:#56b7d2;--a-soft:#122f39;--hot:#ffb547;--hot-soft:#3a2a12;--ok:#5cc48b;--ok-soft:#10301b;--bad:#ff7b72;--bad-soft:#3d1518;--on-a:#0d1117;
+  --you:#56b7d2;--dba:#ffb547;--adm:#c39bff;--out:#8b949e}}
+:root[data-theme="twilight"]{--bg:#231f38;--panel:#2b2544;--fg:#f6ebe6;--muted:#b9aac4;--line:#433a63;--chip:#352e52;--a:#7ee2c0;--a-soft:#24404a;--hot:#ffc76b;--hot-soft:#4a3a2a;--ok:#8ee6b0;--ok-soft:#24394a;--bad:#ff9a9a;--bad-soft:#4a2b3f;--on-a:#211b33;
+  --you:#7ee2c0;--dba:#ffc76b;--adm:#d2a8ff;--out:#b9aac4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+header,main,footer{max-width:1180px;margin:0 auto;padding:20px}
+header h1{margin:0 0 6px;font-size:1.65rem}
+header p{margin:0;color:var(--muted)}
+.idea{margin-top:12px;padding:12px 16px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.banner{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--hot-soft);font-size:.88rem}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav>div{max-width:1180px;margin:0 auto;padding:8px 20px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav a{font-size:.82rem;text-decoration:none;color:var(--fg);padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.themes{display:flex;gap:2px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.themes button{font:inherit;font-size:.78rem;border:0;background:none;color:var(--muted);padding:5px 11px;border-radius:999px;cursor:pointer}
+.themes button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+section{margin:30px 0;scroll-margin-top:70px}
+section>h2{margin:0 0 4px;font-size:1.28rem}
+.lead{margin:0 0 12px;color:var(--muted);max-width:78ch}
+.analogy{border-left:3px solid var(--a);background:var(--a-soft);padding:8px 12px;margin:0 0 14px;max-width:90ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+code{font-family:var(--mono);font-size:.86em;background:var(--chip);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tag{display:inline-block;font:600 .66rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;vertical-align:middle}
+.tag.tested{background:var(--ok-soft);color:var(--ok)}
+.tag.unchecked{background:var(--hot-soft);color:var(--hot)}
+.stack{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{font:inherit;font-size:.86rem;font-weight:600;color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:var(--on-a)}
+.btn{font:inherit;font-weight:600;font-size:.9rem;border-radius:7px;padding:7px 15px;cursor:pointer;border:1px solid var(--a);background:var(--a);color:var(--on-a)}
+.btn.ghost{background:transparent;color:var(--a)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.small{font-size:.85rem;color:var(--muted)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.node:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+/* map */
+.map{padding:8px;overflow-x:auto}
+.map svg{display:block;width:100%;min-width:700px;height:auto}
+.edge{fill:none;stroke:var(--line);stroke-width:2}
+.node{cursor:pointer}
+.node:focus{outline:none}
+.node rect{fill:var(--panel);stroke-width:2}
+.node .t{font:700 13.5px var(--sans);fill:var(--fg)}
+.node .s{font:11px var(--mono);fill:var(--muted)}
+.node.picked rect{stroke-width:3.5}
+.o-you rect{stroke:var(--you)}.o-dba rect{stroke:var(--dba)}.o-adm rect{stroke:var(--adm)}.o-out rect{stroke:var(--out);stroke-dasharray:5 4}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.84rem;margin:8px 0 0}
+.legend span::before{content:"";display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;border:2px solid currentColor;vertical-align:-1px}
+.lg-you{color:var(--you)}.lg-dba{color:var(--dba)}.lg-adm{color:var(--adm)}.lg-out{color:var(--out)}
+.legend b{color:var(--fg);font-weight:600}
+.detail h3{margin:0 0 6px;font-size:1.05rem}
+.detail ul{margin:6px 0 0;padding-left:18px;display:grid;gap:5px}
+.owner{font:600 .74rem var(--mono);text-transform:uppercase;letter-spacing:.06em}
+
+/* steps */
+ol.steps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:8px;color:var(--muted);border:1px solid transparent}
+ol.steps li::before{content:counter(s);font:600 .78rem/26px var(--mono);text-align:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line)}
+ol.steps li.done{color:var(--fg)}
+ol.steps li.done::before{background:var(--a-soft);border-color:var(--a);color:var(--a)}
+ol.steps li.now{color:var(--fg);background:var(--hot-soft);border-color:var(--hot)}
+ol.steps li.now::before{background:var(--hot);border-color:var(--hot);color:var(--panel)}
+ol.steps li.fail{color:var(--fg);background:var(--bad-soft);border-color:var(--bad)}
+ol.steps li.fail::before{content:"✗";background:var(--bad);border-color:var(--bad);color:var(--panel)}
+.result{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--chip);min-height:44px}
+.result.good{background:var(--ok-soft)}
+.result.badr{background:var(--bad-soft)}
+
+/* privileges */
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.tgl{font:600 .84rem var(--mono);border-radius:8px;padding:8px 12px;cursor:pointer;border:1px dashed var(--line);background:transparent;color:var(--muted)}
+.tgl[aria-pressed="true"]{border:1px solid var(--a);background:var(--a-soft);color:var(--fg)}
+.tgl[aria-pressed="true"]::before{content:"✓ "}
+.tgl[aria-pressed="false"]::before{content:"✗ "}
+.tasks{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.tasks li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.tasks .st{font:700 .78rem var(--mono);text-transform:uppercase;padding-top:2px}
+.tasks li.ok .st{color:var(--ok)}
+.tasks li.no .st{color:var(--bad)}
+.tasks li.no{background:var(--bad-soft)}
+.tasks p{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+@media (max-width:560px){.tasks li{grid-template-columns:minmax(0,1fr);gap:2px}}
+
+/* compare */
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:700px){.ways{grid-template-columns:minmax(0,1fr)}}
+.way{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.way h3{margin:0 0 4px;font-size:1rem}
+.way .verdict{font:700 .8rem var(--mono);text-transform:uppercase}
+.way.ok .verdict{color:var(--ok)}
+.way.no{background:var(--bad-soft)}
+.way.no .verdict{color:var(--bad)}
+.way ul{margin:6px 0 0;padding-left:18px;font-size:.88rem;display:grid;gap:3px}
+
+/* automation */
+details{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px}
+summary{cursor:pointer;padding:10px 14px;font-weight:600}
+details>div{padding:0 14px 12px;color:var(--fg)}
+details>div p{margin:4px 0}
+.runs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.runs span{font:600 .78rem var(--mono);padding:4px 9px;border-radius:6px;background:var(--a-soft);color:var(--fg)}
+label.param{display:flex;gap:8px;align-items:center;font-weight:600;font-size:.9rem;flex-wrap:wrap}
+select,input[type=text]{font:inherit;font-size:.9rem;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+input[type=range]{accent-color:var(--a);width:180px}
+input[type=checkbox]{accent-color:var(--a)}
+
+/* request */
+.form{display:grid;gap:10px}
+.form label{display:grid;gap:3px;font-size:.88rem;font-weight:600}
+.form .cb{display:flex;gap:8px;align-items:center;font-weight:400}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 var(--mono);background:var(--chip);border-radius:8px;padding:12px}
+
+/* quiz */
+.q{padding:10px 0;border-top:1px solid var(--line)}
+.q:first-child{border-top:none}
+.q button{display:block;width:100%;text-align:left;font:inherit;margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer}
+.q button.right{background:var(--ok-soft);border-color:var(--ok)}
+.q button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.q .why{margin:6px 0 0;color:var(--muted)}
+footer{color:var(--muted);font-size:.82rem}
+footer ul{padding-left:18px}
+@media (max-width:560px){nav{position:static}header,main,footer,nav>div{padding-left:14px;padding-right:14px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* this page */
+.tag.docs{background:var(--a-soft);color:var(--a)}
+.two.eq{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:760px){.two.eq{grid-template-columns:minmax(0,1fr)}}
+.card h3{margin:0 0 6px;font-size:1rem}
+.card p{margin:0 0 8px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.plain{margin:0;padding-left:20px;display:grid;gap:8px}
+.fld{display:grid;gap:4px;font-weight:600;font-size:.9rem;margin-bottom:10px}
+.fld input{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Why APEX Can't Connect to an API</h1>
+  <p>Six checks stand between an APEX REST data source and another system. Find the one that failed, and who can fix it.</p>
+  <div class="idea"><b>Key idea:</b> a call passes the checks in order and stops at the first one that fails. <b>The error number tells you which check it was</b>, so read it before changing anything.</div>
+  <div class="banner">Built from a hands-on lab with Oracle AI Database 26ai Free (23.26) and APEX 24.1, calling test APIs with made-up data. <span class="tag tested">tested</span> was seen in that lab. <span class="tag docs">oracle docs</span> comes from Oracle's documentation. <span class="tag unchecked">not checked</span> is expected but wasn't tried.</div>
+</header>
+<nav><div>
+  <a href="#checks">1. Six checks</a>
+  <a href="#list">2. Whitelist and wallet</a>
+  <a href="#tls">3. TLS versions</a>
+  <a href="#changed">4. It worked last month</a>
+  <a href="#lookup">5. Error lookup</a>
+  <a href="#ask">6. What to ask</a>
+  <a href="#quiz">7. Quiz</a>
+  <div class="themes" id="themes" role="group" aria-label="Colour theme"></div>
+</div></nav>
+<main>
+
+<section id="checks">
+  <h2>1. Six checks, in order</h2>
+  <p class="lead">Your browser never calls the API. The database does. Break any check below, then make the call and see where it stops.</p>
+  <div class="analogy"><b>Analogy:</b> you send a courier from a secure office. The courier needs an address, permission to leave, an open road, a shared language at the other end, proof that the person at the door is who they say, and finally a pass to get in.</div>
+  <div class="card">
+    <div class="toggles" id="ckToggles" role="group" aria-label="Which checks are in place"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="ckRun">Make the call</button>
+      <button class="btn ghost" id="ckFix">Put everything in place</button>
+    </div>
+    <ol class="steps" id="ckSteps"></ol>
+    <div class="result" id="ckOut" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="list">
+  <h2>2. The whitelist and the wallet</h2>
+  <p class="lead">People mix these up. Both live on the database side, and a DBA sets up both before a new data source can load anything.</p>
+  <div class="two eq">
+    <div class="card">
+      <h3>Whitelist (network ACL)</h3>
+      <p>The security desk's list of addresses your courier may visit. One entry for each API host.</p>
+      <p class="small">Missing: <code>ORA-24247</code> <span class="tag tested">tested</span></p>
+    </div>
+    <div class="card">
+      <h3>Wallet</h3>
+      <p>A folder of ID-card issuers you trust. The API shows its ID card, called a <b>certificate</b>. If its issuer isn't in the folder, the call stops.</p>
+      <p class="small">Missing: <code>ORA-29024</code> <span class="tag tested">tested</span></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Where the whitelist lives</h3>
+    <p>Inside the Oracle database, in a list Oracle keeps. Not in APEX, and not on the other system. Add the entry and run the wizard again.</p>
+    <div class="tw"><table id="aclTable"></table></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="aclToggle">DBA adds dummyjson.com</button>
+      <button class="btn ghost" id="aclRun">Run the APEX wizard</button>
+    </div>
+    <div class="result" id="aclOut" aria-live="polite"></div>
+    <details style="margin-top:12px"><summary>The command the DBA runs</summary><div>
+<pre>begin
+  dbms_network_acl_admin.append_host_ace(
+    host       => 'dummyjson.com',
+    lower_port => 443,
+    upper_port => 443,
+    ace        => xs$ace_type(
+                    privilege_list => xs$name_list('connect'),
+                    principal_name => 'APEX_240100',
+                    principal_type => xs_acl.ptype_db));
+end;
+/</pre>
+      <p class="small">In words: "Let APEX connect to dummyjson.com, on port 443 only." The entry names APEX's own account, because APEX makes the call. That name changes with the APEX version: <code>APEX_240100</code> is 24.1.</p>
+    </div></details>
+    <p class="small">In the lab, public sites needed no wallet because the database already trusted their certificates. <span class="tag tested">tested</span> A 19c database normally needs one for <code>https</code> calls. <span class="tag unchecked">not checked</span></p>
+  </div>
+</section>
+
+<section id="tls">
+  <h2>3. TLS versions: do they share a language?</h2>
+  <p class="lead">TLS is the encryption both sides use. It comes in versions. If the two sides have none in common, you get <code>ORA-29019: The protocol version is incorrect</code>.</p>
+  <div class="analogy"><b>Analogy:</b> one person speaks only French, the other only Spanish. They hang up before anyone gives a name or a password, so your login and your APEX settings aren't the problem.</div>
+  <div class="card">
+    <div class="two eq">
+      <div>
+        <h3>Your database speaks</h3>
+        <div class="chips" id="dbPresets" role="group" aria-label="Database presets"></div>
+        <div class="toggles" id="dbV" role="group" aria-label="TLS versions the database speaks"></div>
+      </div>
+      <div>
+        <h3>The API accepts</h3>
+        <div class="chips" id="apiPresets" role="group" aria-label="API presets"></div>
+        <div class="toggles" id="apiV" role="group" aria-label="TLS versions the API accepts"></div>
+      </div>
+    </div>
+    <div class="result" id="tlsOut" aria-live="polite"></div>
+    <p class="small" id="tlsNote"></p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Two things worth knowing</h3>
+    <ul class="plain">
+      <li><b>19c can speak 1.3 only from update 19.32,</b> and only after a DBA switches to Oracle's newer "cryptographic provider". That needs a restart and affects every connection, because it drops 1.0 and 1.1. <span class="tag docs">oracle docs</span></li>
+      <li><b>Changing <code>TLS_VERSION</code> in <code>sqlnet.ora</code> did nothing to APEX's web calls</b> in the lab. They still used 1.3. <span class="tag tested">tested</span> on 26ai, <span class="tag unchecked">not checked</span> on 19c.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="changed">
+  <h2>4. It worked last month. Who changed something?</h2>
+  <p class="lead">A data source that worked and now gives <code>ORA-29019</code> means something changed. Start from a 19c database (1.0 to 1.2) and pick a change.</p>
+  <div class="card">
+    <div class="chips" id="chgChips" role="group" aria-label="What changed"></div>
+    <div class="tw"><table id="chgTable"></table></div>
+    <div class="result" id="chgOut" aria-live="polite"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Narrow it down</h3>
+    <ol class="plain">
+      <li><b>Find the day it broke.</b> APEX keeps a log of its calls. It deletes old entries, so look soon:
+<pre>select request_date, status_code, url
+  from apex_webservice_log
+ order by request_date desc;</pre></li>
+      <li><b>Ask three groups about that day:</b> the API's team, your DBA, and whoever runs the network.</li>
+      <li><b>Ask what each side accepts now,</b> not "what did you change?" It gets a quicker, friendlier answer.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="lookup">
+  <h2>5. Look up your error</h2>
+  <p class="lead">Paste the message APEX shows. Nothing leaves this page.</p>
+  <div class="card">
+    <label class="fld" for="errIn">Error message or number
+      <input type="text" id="errIn" value="ORA-29019: The protocol version is incorrect." autocomplete="off" spellcheck="false"></label>
+    <div class="result" id="errOut" aria-live="polite"></div>
+  </div>
+  <div class="card tw" style="margin-top:12px"><table id="errTable"></table></div>
+</section>
+
+<section id="ask">
+  <h2>6. What to ask, and whom</h2>
+  <p class="lead">Pick who you're writing to. The message updates as you type.</p>
+  <div class="two eq">
+    <div class="card">
+      <div class="chips" id="askChips" role="group" aria-label="Who the message is for"></div>
+      <label class="fld" for="askHost">API host
+        <input type="text" id="askHost" value="api.example.com" maxlength="80" autocomplete="off"></label>
+      <label class="fld" for="askWhen">Last time it worked
+        <input type="text" id="askWhen" value="early last month" maxlength="60" autocomplete="off"></label>
+      <p class="small">Leave out passwords and keys. Copy the error number from the screen, not from memory.</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><b>Your message</b><button class="btn ghost" id="askCopy">Copy text</button></div>
+      <pre id="askOut" aria-live="polite"></pre>
+      <p class="small" id="askCopied" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="quiz">
+  <h2>7. Quiz</h2>
+  <p class="lead" id="score" aria-live="polite"></p>
+  <div class="card" id="quizBox"></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="qReset">Reset quiz</button></div>
+</section>
+</main>
+<footer>
+  <p>One file, no network calls. The calls on this page are simulated. Error messages marked "tested" were copied from a real lab database.</p>
+  <details><summary>Sources (checked 2026-12-20)</summary><div><ul>
+    <li><a href="https://docs.oracle.com/en/error-help/db/ora-29019/" target="_blank" rel="noopener noreferrer">Oracle: ORA-29019</a></li>
+    <li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/19/dbseg/switching-crypto-providers.html" target="_blank" rel="noopener noreferrer">Oracle: TLS versions and cryptographic providers in 19c</a></li>
+    <li><a href="https://blogs.oracle.com/database/adopting-tls-1-3-post-quantum-cryptography-and-fips-140-3-mode-in-oracle-database-19c" target="_blank" rel="noopener noreferrer">Oracle blog: TLS 1.3 arrives in 19.32</a></li>
+  </ul></div></details>
+</footer>
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TAG = {tested:'<span class="tag tested">tested</span>', docs:'<span class="tag docs">oracle docs</span>', unchecked:'<span class="tag unchecked">not checked</span>', none:''};
+const press = (sel, fn) => $$(sel).forEach(b => b.setAttribute('aria-pressed', String(fn(b))));
+function refocus(sel){ const n = $(sel); if (n) n.focus(); }
+
+/* ---------- 1. six checks ---------- */
+const CHECKS = [
+  {k:'find',  t:'Address found',        q:'Can the database look up the host name?', err:'A "host not found" style error', who:'You: check the address for typos. Then your DBA or network team.', tag:'unchecked'},
+  {k:'acl',   t:'On the whitelist',     q:'Is APEX allowed to connect to this host and port?', err:'ORA-24247: network access denied by access control list (ACL)', who:'Your DBA adds a network ACL entry.', tag:'tested'},
+  {k:'reach', t:'Road open',            q:'Do firewalls and proxies let the call through?', err:'Usually a timeout', who:'Your network team.', tag:'unchecked'},
+  {k:'tls',   t:'Shared TLS version',   q:'Do both sides speak a common TLS version?', err:'ORA-29019: The protocol version is incorrect.', who:'The API team allows a version you speak, or your DBA adds the one they need.', tag:'tested'},
+  {k:'cert',  t:'Certificate trusted',  q:"Does the database trust the API's certificate?", err:'ORA-29024: Certificate validation failure', who:'Your DBA adds the issuer to the wallet.', tag:'tested'},
+  {k:'login', t:'Login accepted',       q:'Does the API accept your key or password?', err:'HTTP 401 or 403', who:'You and the API team: check the key and what it may access.', tag:'unchecked'}
+];
+const okSet = new Set(CHECKS.map(c => c.k).filter(k => k !== 'acl'));
+let ran = false;
+function drawChecks(){
+  $('#ckToggles').innerHTML = CHECKS.map(c => `<button class="tgl" data-ck="${c.k}" aria-pressed="${okSet.has(c.k)}">${esc(c.t)}</button>`).join('');
+  $$('[data-ck]').forEach(b => b.onclick = () => { const k = b.dataset.ck; okSet.has(k) ? okSet.delete(k) : okSet.add(k); ran = false; drawChecks(); refocus(`[data-ck="${k}"]`); });
+  const bad = CHECKS.findIndex(c => !okSet.has(c.k)), out = $('#ckOut');
+  $('#ckSteps').innerHTML = CHECKS.map((c, i) => `<li class="${!ran ? '' : bad < 0 || i < bad ? 'done' : i === bad ? 'fail' : ''}"><span>${esc(c.q)}${ran && i === bad ? ' <b>No. The call stops here.</b>' : ran && bad >= 0 && i > bad ? ' <i>Never reached.</i>' : ''}</span></li>`).join('');
+  out.className = 'result';
+  if (!ran) out.textContent = 'Press "Make the call".';
+  else if (bad < 0) { out.classList.add('good'); out.textContent = 'All six passed. HTTP 200, and the rows arrive in APEX.'; }
+  else { const c = CHECKS[bad], more = CHECKS.slice(bad + 1).filter(x => !okSet.has(x.k)).length;
+    out.classList.add('badr'); out.innerHTML = `<b>${esc(c.err)}</b> ${TAG[c.tag]}<br>Who fixes it: ${esc(c.who)}${more ? `<br>Fix this and you'll meet ${more} more problem${more > 1 ? 's' : ''} further along. A new error means progress.` : ''}`; }
+}
+$('#ckRun').onclick = () => { ran = true; drawChecks(); };
+$('#ckFix').onclick = () => { CHECKS.forEach(c => okSet.add(c.k)); ran = true; drawChecks(); };
+drawChecks();
+
+/* ---------- 2. whitelist ---------- */
+let listed = false;
+function drawAcl(msg, cls){
+  const rows = [['jsonplaceholder.typicode.com', '443', 'APEX_240100']];
+  if (listed) rows.unshift(['dummyjson.com', '443', 'APEX_240100']);
+  $('#aclTable').innerHTML = '<thead><tr><th scope="col">Host (where to)</th><th scope="col">Port</th><th scope="col">Who may go</th></tr></thead><tbody>' + rows.map(r => `<tr>${r.map(c => `<td><code>${esc(c)}</code></td>`).join('')}</tr>`).join('') + '</tbody>';
+  $('#aclToggle').textContent = listed ? 'DBA removes dummyjson.com' : 'DBA adds dummyjson.com';
+  const o = $('#aclOut'); o.className = 'result' + (cls ? ' ' + cls : ''); o.textContent = msg;
+}
+$('#aclToggle').onclick = () => { listed = !listed; drawAcl(listed ? 'One line added. Now run the wizard.' : 'Line removed. Run the wizard to see the difference.'); };
+$('#aclRun').onclick = () => listed ? drawAcl('It works: 5 made-up products load. The whitelist was the only thing that changed.', 'good') : drawAcl("ORA-24247: network access denied by access control list (ACL). The call never left the database.", 'badr');
+drawAcl("dummyjson.com, a public test API, isn't on the list yet.");
+
+/* ---------- 3. TLS ---------- */
+const VERS = ['1.0', '1.1', '1.2', '1.3'];
+const DBP = {
+  old:{l:'19c as it ships', v:['1.0','1.1','1.2'], n:"19c's default provider speaks 1.0 to 1.2, never 1.3.", tag:'docs'},
+  ng: {l:'19.32+ switched on', v:['1.2','1.3'], n:"With the newer provider, 19c speaks 1.2 and 1.3 and drops the older two. Oracle's page doesn't mention APEX web calls by name, so ask the DBA to confirm them.", tag:'docs'},
+  lab:{l:'26ai lab', v:['1.2','1.3'], n:'The lab database called a 1.3-only API successfully and was refused by a 1.1-only one.', tag:'tested'}
+};
+const APIP = {both:{l:'Most public APIs', v:['1.2','1.3']}, strict:{l:'1.3 only', v:['1.3']}, old:{l:'Outdated system', v:['1.1']}};
+const db = new Set(DBP.old.v), api = new Set(APIP.strict.v);
+const same = (s, v) => s.size === v.length && v.every(x => s.has(x));
+let dbPick = 'old';
+function best(a, b){ return VERS.filter(v => a.has(v) && b.has(v)).pop(); }
+function drawTls(){
+  const T = (set, id) => { $('#' + id).innerHTML = VERS.map(v => `<button class="tgl" data-v="${v}" aria-pressed="${set.has(v)}">TLS ${v}</button>`).join('');
+    $$(`#${id} .tgl`).forEach(b => b.onclick = () => { const v = b.dataset.v; set.has(v) ? set.delete(v) : set.add(v); if (id === 'dbV') dbPick = Object.keys(DBP).find(k => same(db, DBP[k].v)) || ''; drawTls(); refocus(`#${id} [data-v="${v}"]`); }); };
+  T(db, 'dbV'); T(api, 'apiV');
+  $('#dbPresets').innerHTML = Object.entries(DBP).map(([k, p]) => `<button class="chip" data-dbp="${k}" aria-pressed="${k === dbPick}">${esc(p.l)}</button>`).join('');
+  $('#apiPresets').innerHTML = Object.entries(APIP).map(([k, p]) => `<button class="chip" data-apip="${k}" aria-pressed="${same(api, p.v)}">${esc(p.l)}</button>`).join('');
+  $$('[data-dbp]').forEach(b => b.onclick = () => { dbPick = b.dataset.dbp; db.clear(); DBP[dbPick].v.forEach(v => db.add(v)); drawTls(); refocus(`[data-dbp="${dbPick}"]`); });
+  $$('[data-apip]').forEach(b => b.onclick = () => { const k = b.dataset.apip; api.clear(); APIP[k].v.forEach(v => api.add(v)); drawTls(); refocus(`[data-apip="${k}"]`); });
+  const o = $('#tlsOut'), b = best(db, api);
+  o.className = 'result ' + (b ? 'good' : 'badr');
+  if (!db.size || !api.size) o.textContent = 'One side speaks nothing, so no secure connection is possible. Switch on at least one version on each side.';
+  else if (b) o.textContent = `They agree on TLS ${b}, the newest version both speak. Next check: the certificate.`;
+  else { const newer = VERS.indexOf([...api].sort()[0]) > VERS.indexOf([...db].sort().pop());
+    o.textContent = 'No version in common: ORA-29019. ' + (newer ? 'The API is too new for this database. Easiest fix: the API team also allows ' + [...db].sort().pop() + '. Otherwise the DBA has to add a newer version.' : "The API is too old for this database. The API's team should update it; don't weaken your database."); }
+  $('#tlsNote').innerHTML = dbPick ? `${esc(DBP[dbPick].n)} ${TAG[DBP[dbPick].tag]}` : '';
+}
+drawTls();
+
+/* ---------- 4. who changed ---------- */
+const D19 = ['1.0','1.1','1.2'], NG = ['1.2','1.3'];
+const CHG = {
+  api:  {l:'API turned off 1.2', d:D19, d2:D19, a:['1.2','1.3'], a2:['1.3'], s:'The API team. This is the most likely story: systems often drop older versions for security, and nobody touches Oracle.'},
+  prov: {l:'DBA switched provider', d:D19, d2:NG, a:['1.1'], a2:['1.1'], s:'Your DBA, but only because this API is outdated. The newer provider drops 1.0 and 1.1. A modern API would have kept working.'},
+  patch:{l:'DBA applied a normal update', d:D19, d2:D19, a:['1.2','1.3'], a2:['1.2','1.3'], s:"Nobody broke it. An update alone doesn't turn on the newer provider, so the versions stay the same."},
+  proxy:{l:'A new proxy in between', d:D19, d2:D19, a:['1.2','1.3'], a2:['1.3'], s:"The network team. The API didn't change, but a proxy now answers in front of it and accepts only 1.3. Neither side may know."}
+};
+let chg = 'api';
+function drawChg(){
+  $('#chgChips').innerHTML = Object.entries(CHG).map(([k, c]) => `<button class="chip" data-chg="${k}" aria-pressed="${k === chg}">${esc(c.l)}</button>`).join('');
+  $$('[data-chg]').forEach(b => b.onclick = () => { chg = b.dataset.chg; drawChg(); refocus(`[data-chg="${chg}"]`); });
+  const c = CHG[chg], r0 = best(new Set(c.d), new Set(c.a)), r1 = best(new Set(c.d2), new Set(c.a2));
+  const row = (n, d, a, r) => `<tr><th scope="row">${n}</th><td>${d.join(', ')}</td><td>${a.join(', ')}</td><td>${r ? '✓ agree on ' + r : '✗ ORA-29019'}</td></tr>`;
+  $('#chgTable').innerHTML = '<thead><tr><th scope="col">When</th><th scope="col">Database speaks</th><th scope="col">Other end accepts</th><th scope="col">Result</th></tr></thead><tbody>' + row('Before', c.d, c.a, r0) + row('After', c.d2, c.a2, r1) + '</tbody>';
+  const o = $('#chgOut'); o.className = 'result ' + (r1 ? 'good' : 'badr'); o.textContent = c.s;
+}
+drawChg();
+
+/* ---------- 5. lookup ---------- */
+const ERR = [
+  {c:'ORA-24247', m:'This host and port are not on the whitelist.', w:'Your DBA: add a network ACL entry.', tag:'tested'},
+  {c:'ORA-29019', m:'The two sides share no TLS version.', w:'The API team or your DBA. Find out what each side speaks first.', tag:'tested'},
+  {c:'ORA-29024', m:"The database doesn't trust the API's certificate.", w:'Your DBA: add its issuer to the wallet.', tag:'tested'},
+  {c:'ORA-29273', m:'"The HTTP request failed." This is only a wrapper.', w:'Look for another ORA- number further down the message.', tag:'tested'},
+  {c:'401', m:"The API doesn't know who you are.", w:'You and the API team: check the key or password.', tag:'unchecked'},
+  {c:'403', m:"The API knows you but won't allow this.", w:'The API team: ask what your key may access.', tag:'unchecked'}
+];
+$('#errTable').innerHTML = '<thead><tr><th scope="col">Error</th><th scope="col">What it means</th><th scope="col">Who fixes it</th></tr></thead><tbody>' + ERR.map(e => `<tr><td><code>${e.c}</code></td><td>${esc(e.m)}</td><td>${esc(e.w)}</td></tr>`).join('') + '</tbody>';
+function drawErr(){
+  const v = $('#errIn').value, o = $('#errOut'), hits = ERR.filter(e => new RegExp('(^|\\D)' + e.c.replace('ORA-', '') + '(\\D|$)').test(v));
+  const real = hits.filter(e => e.c !== 'ORA-29273'), e = real[0] || hits[0];
+  o.className = 'result';
+  if (!v.trim()) { o.textContent = 'Type or paste an error.'; return; }
+  if (!e) { o.textContent = "Not one of the six on this page. Search Oracle's error help for the number, and check for a second ORA- number further down."; return; }
+  o.innerHTML = `<b>${e.c}</b> ${TAG[e.tag]}<br>${esc(e.m)}<br>Who fixes it: ${esc(e.w)}`;
+}
+$('#errIn').addEventListener('input', drawErr);
+drawErr();
+
+/* ---------- 6. messages ---------- */
+const MSG = {
+  new:  {l:'DBA: new data source', f:(h) => `Hi, I need to create a REST data source in APEX that calls ${h} on port 443. Could you please:\n\n1. Add a network ACL entry so APEX's database account can connect to that host on port 443.\n2. Make sure the wallet APEX uses trusts that site's certificate.\n\nThank you!`},
+  api:  {l:'API team: it stopped working', f:(h, w) => `Hi, I need some help narrowing down a connection problem.\n\nOur Oracle APEX app calls ${h}. It worked until ${w}, and now it fails with "ORA-29019: The protocol version is incorrect". That usually means the two sides no longer share a TLS version.\n\nI'm checking each side, including ours. Could you tell me:\n1. Which TLS versions do you accept today?\n2. Did that change recently, for example was TLS 1.2 turned off?\n\nI can send the exact time of a failed call if that helps.`},
+  dba:  {l:'DBA: it stopped working', f:(h, w) => `Hi, our APEX app's calls to ${h} worked until ${w} and now fail with "ORA-29019: The protocol version is incorrect". I've asked the API's team to check their side too.\n\nCould you tell me:\n1. What is our full database version, including the release update?\n2. Which cryptographic provider is active, and did it or any TLS setting change recently?\n3. Do our outgoing calls go through a proxy or firewall? If so, who runs it?`}
+};
+let ask = 'new';
+function drawAsk(){
+  $('#askChips').innerHTML = Object.entries(MSG).map(([k, m]) => `<button class="chip" data-ask="${k}" aria-pressed="${k === ask}">${esc(m.l)}</button>`).join('');
+  $$('[data-ask]').forEach(b => b.onclick = () => { ask = b.dataset.ask; drawAsk(); refocus(`[data-ask="${ask}"]`); });
+  $('#askWhen').disabled = ask === 'new';
+  $('#askOut').textContent = MSG[ask].f($('#askHost').value.trim() || '[API host]', $('#askWhen').value.trim() || '[date]');
+  $('#askCopied').textContent = '';
+}
+['#askHost', '#askWhen'].forEach(s => $(s).addEventListener('input', drawAsk));
+$('#askCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#askOut').textContent); $('#askCopied').textContent = 'Copied.'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#askOut')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#askCopied').textContent = 'Selected. Press Ctrl+C or Cmd+C to copy.'; }
+};
+drawAsk();
+
+/* ---------- 7. quiz ---------- */
+const QUIZ = [
+  {q:'The APEX wizard shows ORA-24247 for a new API. What do you need?', o:['A new password', "A whitelist entry for that host, from your DBA", 'A different browser'], a:1, w:'The call never left the database, because the host is not on the network access list.'},
+  {q:'A call fails with ORA-29019. Should you ask for a new whitelist entry?', o:['No, the call already got past the whitelist', 'Yes, always start there'], a:0, w:'The checks run in order. ORA-29019 comes after the whitelist, so that part is fine.'},
+  {q:'You fix ORA-29019 and now see ORA-29024. What happened?', o:['You made it worse', 'You moved one check forward: now the certificate needs to be trusted'], a:1, w:'This is exactly what happened in the lab. With the wallet in place, the data loaded.'},
+  {q:'A 19.33 database, as it ships, calls an API that accepts only TLS 1.3. What happens?', o:['It works, 19.33 is new enough', 'It fails until the DBA switches to the newer provider'], a:1, w:"19.32 and later can speak 1.3, but Oracle's default provider still stops at 1.2."},
+  {q:'A data source worked for months, then failed overnight with ORA-29019. Nobody touched Oracle. Where do you look first?', o:['The APEX page design', 'The API: it may have turned off an older TLS version', 'Your own password'], a:1, w:'Something changed, and the other end dropping TLS 1.2 is the most common story. A proxy in between is another.'},
+  {q:'Where is the whitelist stored?', o:['Inside the Oracle database', 'In the APEX page', "On the API's server"], a:0, w:'Oracle keeps it as a network access control list. A DBA adds entries to it.'}
+];
+let right = 0, done = 0;
+function drawQuiz(){
+  right = done = 0;
+  $('#quizBox').innerHTML = QUIZ.map((q, i) => `<div class="q" data-i="${i}"><b>${i + 1}. ${esc(q.q)}</b>${q.o.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join('')}<p class="why" hidden></p></div>`).join('');
+  $('#score').textContent = `${QUIZ.length} questions. Pick an answer to see why.`;
+}
+$('#quizBox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.closest('.q'), q = QUIZ[+d.dataset.i], pick = +b.dataset.k, all = d.querySelectorAll('button');
+  all.forEach(x => x.disabled = true); all[q.a].classList.add('right'); if (pick !== q.a) b.classList.add('wrong'); else right++;
+  done++; const why = d.querySelector('.why'); why.hidden = false; why.textContent = (pick === q.a ? 'Correct. ' : 'Not quite. ') + q.w;
+  $('#score').textContent = done === QUIZ.length ? `${right} of ${QUIZ.length} right.` : `${right} of ${done} right so far.`;
+});
+$('#qReset').onclick = drawQuiz;
+drawQuiz();
+
+/* ---------- theme: shared with the Learning Lab through localStorage "lab-theme" ---------- */
+window.onThemeChange = () => {};
+(function(){
+  const LIST = [['day', 'Day'], ['twilight', 'Twilight'], ['dark', 'Dark']];
+  const root = document.documentElement, box = document.getElementById('themes');
+  const cur = () => root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'day');
+  function paint(){ const c = cur(); box.innerHTML = LIST.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === c}">${l}</button>`).join('');
+    box.querySelectorAll('button').forEach(b => b.onclick = () => set(b.dataset.k)); }
+  function set(t){ root.dataset.theme = t; try { localStorage.setItem('lab-theme', t); } catch (e) {} paint(); window.onThemeChange(); }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!root.dataset.theme) { paint(); window.onThemeChange(); } });
+  window.addEventListener('storage', e => { if (e.key === 'lab-theme' && e.newValue) { root.dataset.theme = e.newValue; paint(); window.onThemeChange(); } });
+  paint();
+})();
+</script>
+</body>
+</html>

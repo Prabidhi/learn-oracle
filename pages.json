@@ -1,5 +1,32 @@
 [
   {
+    "title": "Why APEX Can't Connect to an API",
+    "href": "apex/apex-cant-connect.html",
+    "section": "Oracle",
+    "topic": "apex",
+    "art": "apex",
+    "added": "2026-12-20",
+    "desc": "Six checks stand between an APEX REST data source and another system. See what the whitelist, the wallet and TLS versions do, what ORA-24247, ORA-29019 and ORA-29024 mean, and who to ask.",
+    "points": [
+      "Break a check and see where the call stops",
+      "Match TLS versions on both sides",
+      "Work out who changed what"
+    ],
+    "tags": [
+      "apex",
+      "rest data source",
+      "ora-29019",
+      "ora-24247",
+      "ora-29024",
+      "tls",
+      "acl",
+      "whitelist",
+      "wallet",
+      "certificate",
+      "oracle"
+    ]
+  },
+  {
     "title": "APEX: Daily API Loads and Email",
     "href": "apex/apex-api-automation-lab.html",
     "section": "Oracle",
