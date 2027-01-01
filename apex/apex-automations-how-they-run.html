@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-ZlGpqjYwazkTWhHRuP7WC1jPV3e30foTevdUwAvqaaE='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-HkrX9qGH5Gjr5/3dlM2AT520PfSWnAN46CCiTqjQEnM='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -186,6 +186,14 @@ ol.proof li{padding-left:4px}
 .scr-err{color:var(--bad);font:12.5px var(--mono);margin:8px 0 0}
 @media (max-width:560px){.scr-form{grid-template-columns:minmax(0,1fr)}.scr-form dt{text-align:left}}
 
+/* dba briefing */
+.brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
+.brief-q h3{margin:0 0 4px;font-size:1rem}
+.brief-q details{margin-top:6px}
+.brief-q summary{cursor:pointer;font-size:.85rem;color:var(--a)}
+.dba-start{display:inline-block;margin-top:10px;font-size:.9rem;color:var(--a)}
+
 /* quiz */
 .q{padding:10px 0;border-top:1px solid var(--line)}
 .q button{display:block;width:100%;text-align:left;font:inherit;margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer}
@@ -203,6 +211,7 @@ footer{color:var(--muted);font-size:.8rem}
   <p>One job checks every two minutes, then starts a short-lived job for each automation that's due. Followed step by step in a practice lab.</p>
   <div class="idea"><b>Key idea:</b> your automation never gets its own permanent job. APEX keeps its schedule in APEX's own tables. One APEX job, <code>ORACLE_APEX_AUTOMATIONS</code>, checks them every 2 minutes. For each automation that's due it creates a one-off job, <code>APEX$AUTOMATION_{automation_id}</code>. That job runs your code in your schema and then deletes itself.</div>
   <div class="banner">Everything here was observed in a local practice lab: Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat. Times are the lab database's clock. Facts are marked <span class="tag tested">tested</span> when seen in the lab and <span class="tag inferred">inferred</span> when they follow from what was seen but weren't tried.</div>
+  <a class="dba-start" href="#dba">A DBA new to APEX? Start with section 8: a one-paragraph briefing and seven read-only queries →</a>
   <details class="names" open>
     <summary><b>Names on this page.</b> Anything in <code>{braces}</code> is a placeholder: swap in your own name. Everything else is fixed by Oracle or APEX and is the same in every database.</summary>
     <div class="wrap"><table>
@@ -232,9 +241,10 @@ footer{color:var(--muted);font-size:.8rem}
   <a href="#change">5. Change the check</a>
   <a href="#roles">6. Developer vs DBA</a>
   <a href="#compare">7. Your job vs APEX's job</a>
-  <a href="#proof">8. How it was proven</a>
-  <a href="#evidence">9. Lab screens</a>
-  <a href="#quiz">10. Quiz</a>
+  <a href="#dba">8. DBA briefing</a>
+  <a href="#proof">9. How it was proven</a>
+  <a href="#evidence">10. Lab screens</a>
+  <a href="#quiz">11. Quiz</a>
   <div class="themes" id="themes" role="group" aria-label="Colour theme"></div>
 </div></nav>
 <main>
@@ -411,8 +421,130 @@ arguments   : {automation_id}, Y, Y, {app_id},
   </div>
 </section>
 
+<section id="dba">
+  <h2>8. Briefing for a DBA new to APEX</h2>
+  <p class="lead">What to tell a DBA who has never used APEX, and seven read-only queries they can run to see it for themselves. Nothing here needs APEX knowledge or changes anything.</p>
+  <div class="card">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">In one paragraph, in DBA terms</h3>
+    <p style="margin:0">APEX is installed as a schema, <code>{apex_schema}</code>, that owns about 18 ordinary <code>DBMS_SCHEDULER</code> jobs named <code>ORACLE_APEX_*</code>. Automations use one of them, <code>ORACLE_APEX_AUTOMATIONS</code>: a permanent <code>STORED_PROCEDURE</code> job with no program and no arguments, on the calendar <code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code>. Each run reads APEX's automation tables and, for each automation that's due, creates a transient auto-drop job <code>APEX$AUTOMATION_{automation_id}</code>. That job runs the automation's code in the app's schema, then drops itself. The automations' own schedules are rows in APEX tables, not scheduler objects.</p>
+  </div>
+  <div class="analogy" style="margin-top:12px"><b>Analogy for a DBA:</b> a cron entry that runs a dispatcher script every 2 minutes. The script reads a task table and starts a one-shot background job for each task that's due. If a task didn't run, check the cron entry (query 2 and 3), the task table (query 5) and the task log (query 6).</div>
+  <div class="brief-grid"><div class="card brief-q">
+  <h3>1. Where is APEX, and which jobs does it own?</h3>
+  <p class="small">Finds the APEX schema without knowing its version. Use the owner it returns as {apex_schema} in the other queries.</p>
+  <pre id="bq1">select owner, count(*) jobs, sum(case when enabled = &#x27;TRUE&#x27; then 1 else 0 end) enabled_jobs
+from   dba_scheduler_jobs
+where  job_name like &#x27;ORACLE\_APEX\_%&#x27; escape &#x27;\&#x27;
+group  by owner;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq1">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq1"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">One owner, 18 jobs, 12 enabled.</p><pre class="ev-pre">OWNER                JOBS ENABLED_JOBS
+-------------- ---------- ------------
+{apex_schema}          18           12
+
+1 row selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>2. What kind of job is ORACLE_APEX_AUTOMATIONS?</h3>
+  <p class="small">The one job behind every automation.</p>
+  <pre id="bq2">select job_name, job_type, job_action, program_name, repeat_interval,
+       enabled, state, job_class, auto_drop, number_of_arguments, job_creator
+from   dba_scheduler_jobs
+where  job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq2">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq2"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">STORED_PROCEDURE, no program, 0 arguments, DEFAULT_JOB_CLASS, AUTO_DROP = FALSE, created by SYS. An ordinary, permanent scheduler job.</p><pre class="ev-pre">JOB_NAME                 JOB_TYPE         JOB_ACTION                                   PROGRAM_NAME REPEAT_INTERVAL                      ENABL STATE           JOB_CLASS          AUTO_  ARGS JOB_CREA
+------------------------ ---------------- -------------------------------------------- ------------ ------------------------------------ ----- --------------- ------------------ ----- ----- --------
+ORACLE_APEX_AUTOMATIONS  STORED_PROCEDURE WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS               FREQ=MINUTELY;INTERVAL=2;BYSECOND=5  TRUE  SCHEDULED       DEFAULT_JOB_CLASS  FALSE     0 SYS
+
+1 row selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>3. Is it running, and how long does a check take?</h3>
+  <p class="small">Its last five runs.</p>
+  <pre id="bq3">select to_char(actual_start_date,&#x27;YYYY-MM-DD HH24:MI:SS TZH:TZM&#x27;) started, run_duration, status, error#
+from   dba_scheduler_job_run_details
+where  job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;
+order  by log_id desc fetch first 5 rows only;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq3">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq3"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">Every 2 minutes at :05, under a second each, all SUCCEEDED.</p><pre class="ev-pre">STARTED                      RUN_DURATION                 STATUS                             ERROR#
+---------------------------- ---------------------------- ------------------------------ ----------
+2027-01-01 02:43:05 +00:00   +000 00:00:00                SUCCEEDED                               0
+2027-01-01 02:41:05 +00:00   +000 00:00:00                SUCCEEDED                               0
+2027-01-01 02:39:05 +00:00   +000 00:00:00                SUCCEEDED                               0
+2027-01-01 02:37:05 +00:00   +000 00:00:00                SUCCEEDED                               0
+2027-01-01 02:35:05 +00:00   +000 00:00:00                SUCCEEDED                               0
+
+5 rows selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>4. What runs each automation?</h3>
+  <p class="small">The short-lived job each due automation gets. The jobs drop themselves, so only their history is left.</p>
+  <pre id="bq4">select job_name, to_char(actual_start_date,&#x27;YYYY-MM-DD HH24:MI:SS TZH:TZM&#x27;) started, status, error#
+from   dba_scheduler_job_run_details
+where  job_name like &#x27;APEX$AUTOMATION%&#x27;
+order  by log_id desc fetch first 5 rows only;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq4">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq4"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">APEX$AUTOMATION_{automation_id}, once per run. These recorded their times in −08:00 while the dispatcher used +00:00: 17:19:05 −08:00 is the same moment as 01:19:05 UTC.</p><pre class="ev-pre">JOB_NAME                           STARTED                      STATUS                             ERROR#
+---------------------------------- ---------------------------- ------------------------------ ----------
+APEX$AUTOMATION_{automation_id}    2026-12-31 17:19:05 -08:00   SUCCEEDED                               0
+APEX$AUTOMATION_{automation_id}    2026-12-31 17:18:05 -08:00   SUCCEEDED                               0
+APEX$AUTOMATION_{automation_id}    2026-12-31 17:17:06 -08:00   SUCCEEDED                               0
+APEX$AUTOMATION_{automation_id}    2026-12-31 17:16:06 -08:00   SUCCEEDED                               0
+APEX$AUTOMATION_{automation_id}    2026-12-31 17:15:05 -08:00   SUCCEEDED                               0
+
+5 rows selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>5. Which automations exist, and when are they due?</h3>
+  <p class="small">APEX&#x27;s own view, across every workspace. This is where each automation&#x27;s schedule lives; it isn&#x27;t a scheduler object.</p>
+  <pre id="bq5">select workspace, application_id app, name, trigger_type_code type, polling_interval,
+       polling_status_code status, to_char(polling_next_run_timestamp,&#x27;YYYY-MM-DD HH24:MI&#x27;) next_due
+from   {apex_schema}.apex_appl_automations
+order  by workspace, application_id, name;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq5">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq5"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">After cleanup only one On Demand automation was left, so it has no schedule or next due time.</p><pre class="ev-pre">WORKSPACE         APP NAME                   TYPE    POLLING_INTERVAL           STATUS    NEXT_DUE
+---------- ---------- ---------------------- ------- -------------------------- --------- --------------------
+{workspace}   {app_id} {another_automation}   API                                DISABLED
+
+1 row selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>6. Did they run, and did they work?</h3>
+  <p class="small">APEX&#x27;s own log. IS_JOB = Yes means the scheduler ran it, not a person.</p>
+  <pre id="bq6">select workspace_name, application_id app, automation_name, is_job, status_code,
+       to_char(start_timestamp,&#x27;YYYY-MM-DD HH24:MI:SS&#x27;) started
+from   {apex_schema}.apex_automation_log
+order  by start_timestamp desc fetch first 5 rows only;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq6">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq6"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">Five scheduler runs, all SUCCESS. The automation had been deleted, so its name shows empty while the log rows remain.</p><pre class="ev-pre">WORKSPACE_        APP AUTOMATION_NAME        IS_ STATUS_CODE         STARTED
+---------- ---------- ---------------------- --- ------------------- --------------------
+{workspace}   {app_id}                        Yes SUCCESS             2027-01-01 01:19:05
+{workspace}   {app_id}                        Yes SUCCESS             2027-01-01 01:18:05
+{workspace}   {app_id}                        Yes SUCCESS             2027-01-01 01:17:06
+{workspace}   {app_id}                        Yes SUCCESS             2027-01-01 01:16:06
+{workspace}   {app_id}                        Yes SUCCESS             2027-01-01 01:15:05
+
+5 rows selected.</pre></details>
+</div>
+<div class="card brief-q">
+  <h3>7. Can the scheduler run jobs at all?</h3>
+  <p class="small">The scheduler runs every job, APEX&#x27;s included, using job queue processes.</p>
+  <pre id="bq7">select name, value from v$parameter where name = &#x27;job_queue_processes&#x27;;</pre>
+  <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq7">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq7"></span></div>
+  <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">job_queue_processes = 4.</p><pre class="ev-pre">NAME                   VALUE
+---------------------- --------
+job_queue_processes    4
+
+1 row selected.</pre></details>
+</div>
+</div>
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">Questions a DBA may ask</h3>
+    <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>How sure</th></tr></thead><tbody><tr><td>Is it a normal scheduler job?</td><td>Yes. DBMS_SCHEDULER, type STORED_PROCEDURE, owned by {apex_schema}, created by SYS, in DEFAULT_JOB_CLASS.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is there one job per automation?</td><td>One permanent job for all of them, plus a transient APEX$AUTOMATION_{automation_id} for each due run, which drops itself.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Where does an automation&#x27;s schedule live?</td><td>In APEX&#x27;s own tables (APEX_APPL_AUTOMATIONS), not in the scheduler. Enabling an automation creates no job.</td><td><span class="tag tested">tested</span></td></tr><tr><td>What does it cost?</td><td>657 checks used 5 seconds in total: a few milliseconds each.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Can the 2 minutes be changed?</td><td>Yes, with DBMS_SCHEDULER.SET_ATTRIBUTE. Runs followed the check at 3 and 1 minute (section 5).</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is that supported, and does an upgrade reset it?</td><td>Not known. Treat it as an APEX-owned setting and check it again after upgrades.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>What happens if it&#x27;s disabled?</td><td>Every scheduled automation stops, because it is the only automations job.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>Does the app&#x27;s schema need a grant?</td><td>CREATE JOB. Without it APEX refuses to activate a scheduled automation (ORA-01031), even though the job that runs is owned by {apex_schema}.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Does ORDS need to be up?</td><td>Not for runs. ORDS only serves the APEX screens; runs start inside the database.</td><td><span class="tag inferred">inferred</span></td></tr></tbody></table></div>
+  </div>
+</section>
+
 <section id="proof">
-  <h2>8. How it was proven</h2>
+  <h2>9. How it was proven</h2>
   <p class="lead">APEX's package body is wrapped (hidden), so nothing here is taken from the code's internals. Every claim comes from the data dictionary or from watching a run. Each step that changed the lab was approved first, and everything was cleaned up afterwards.</p>
   <div class="card">
     <ol class="proof" id="proofList"></ol>
@@ -448,7 +580,7 @@ end;
 </section>
 
 <section id="evidence">
-  <h2>9. What the lab screens showed</h2>
+  <h2>10. What the lab screens showed</h2>
   <p class="lead">The lab's screenshots, redrawn inside this page so it stays a single offline file. The SQL screens show each query and the real output it returned, as text. The App Builder screens are simplified copies built from the real values. In both, the lab's own names are replaced with the placeholders from the names key. Pick a screen.</p>
   <div class="evgrid">
     <div class="evnav" role="group" aria-label="Lab screens"><p class="ev-g">Database (as DBA)</p><button class="ev-btn" data-evbtn="ev-jobs" aria-pressed="false">The jobs the APEX installer created</button><button class="ev-btn" data-evbtn="ev-allcols" aria-pressed="false">Every column of ORACLE_APEX_AUTOMATIONS</button><button class="ev-btn" data-evbtn="ev-catch" aria-pressed="false">The one-off job, caught live</button><button class="ev-btn" data-evbtn="ev-log" aria-pressed="false">Scheduler log: the check, then the one-off job</button><p class="ev-g">Developer (no DBA)</p><button class="ev-btn" data-evbtn="ev-dev" aria-pressed="false">What a developer can&#x27;t see</button><p class="ev-g">App Builder (developer)</p><button class="ev-btn" data-evbtn="ev-sqlw" aria-pressed="false">SQL Workshop refuses the DBA view</button><button class="ev-btn" data-evbtn="ev-list" aria-pressed="false">The Automations list</button><button class="ev-btn" data-evbtn="ev-settings" aria-pressed="false">An automation waiting for the check</button><button class="ev-btn" data-evbtn="ev-exec" aria-pressed="false">Execution Log: 2, 3, then 1 minute</button><p class="ev-g">Changing the check</p><button class="ev-btn" data-evbtn="ev-i3" aria-pressed="false">Check set to every 3 minutes</button><button class="ev-btn" data-evbtn="ev-i1" aria-pressed="false">Check set to every 1 minute</button><button class="ev-btn" data-evbtn="ev-clean" aria-pressed="false">Restored and cleaned up</button></div>
@@ -847,7 +979,7 @@ ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=2;BYSECOND=5      TRUE  SCHEDULE
 </section>
 
 <section id="quiz">
-  <h2>10. Quiz</h2>
+  <h2>11. Quiz</h2>
   <p class="lead" id="score"></p>
   <div class="card" id="quizBox"></div>
   <div class="row" style="margin-top:10px"><button class="btn ghost" id="quizReset">Reset quiz</button></div>
@@ -1155,6 +1287,13 @@ function showEv(id){
 document.querySelector('.evnav').addEventListener('click', e => { const b = e.target.closest('[data-evbtn]'); if (!b) return; showEv(b.dataset.evbtn); if (matchMedia('(max-width: 800px)').matches) document.getElementById(b.dataset.evbtn).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); });
 document.addEventListener('click', e => { const a = e.target.closest('a[data-ev]'); if (!a) return; e.preventDefault(); showEv(a.dataset.ev); document.getElementById('evidence').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); });
 showEv('ev-jobs');
+
+/* ---------- 8. dba briefing: copy buttons ---------- */
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+  const id = b.dataset.copy, txt = document.getElementById(id).textContent, msg = document.querySelector(`[data-copymsg="${id}"]`);
+  const done = ok => msg.textContent = ok ? ' Copied.' : ' Select the text and copy it.';
+  try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+});
 
 /* ---------- 7. quiz ---------- */
 const QUIZ = [
