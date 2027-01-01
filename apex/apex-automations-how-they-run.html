@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-iu7G3ssz7cF1wy0VW+1y7IihPVL/9M0/J7Fjb/nK15c='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-sGLrpfalAqMkIH6+rVtiatDt1uqZ8mJDugKWqLgUkQI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -248,6 +248,9 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .farrow.now{stroke:var(--hot);stroke-width:2}
 .fheadp{fill:var(--muted)}
 
+.pkgview td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.bad-cell{background:var(--bad-soft)}
+.ok-cell{background:var(--ok-soft)}
 /* dba briefing */
 .brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
@@ -355,7 +358,7 @@ footer{color:var(--muted);font-size:.8rem}
     <details class="fkey"><summary><b>More detail on each zone, box and line</b></summary>
       <dl>
         <dt>Outer boxes</dt><dd>Where things live. Everything is inside the database: the scheduler (owned by SYS), APEX's own schema {apex_schema} (the check, the automation settings, the jobs it creates), and your app schemas, where the automation's code runs. ORDS and the browser are not involved in a run.</dd>
-        <dt><span class="lg-sch">DBMS_SCHEDULER</span></dt><dd>The database's job scheduler. APEX gave one job a repeat interval, <b>by default</b> FREQ=MINUTELY;INTERVAL=2;BYSECOND=5 (what the APEX 24.1 installer set in the lab; a DBA can change it, see section 5): run ORACLE_APEX_AUTOMATIONS every 2 minutes, at 5 seconds past the minute. The scheduler works out each NEXT_RUN_DATE from that and starts the job when it arrives: 00:59:05, 01:01:05, 01:03:05… If the database is down at that moment, nothing runs then; the job runs once the database is back.</dd>
+        <dt><span class="lg-sch">DBMS_SCHEDULER</span></dt><dd>The database's job scheduler (the PL/SQL package that controls jobs; you <i>see</i> its jobs in the view DBA_SCHEDULER_JOBS, section 3). APEX gave one job a repeat interval, <b>by default</b> FREQ=MINUTELY;INTERVAL=2;BYSECOND=5 (what the APEX 24.1 installer set in the lab; a DBA can change it, see section 5): run ORACLE_APEX_AUTOMATIONS every 2 minutes, at 5 seconds past the minute. The scheduler works out each NEXT_RUN_DATE from that and starts the job when it arrives: 00:59:05, 01:01:05, 01:03:05… If the database is down at that moment, nothing runs then; the job runs once the database is back.</dd>
         <dt><span class="lg-apx">ORACLE_APEX_AUTOMATIONS</span></dt><dd>The one permanent APEX job. "checks" counts how many times it has run. Each run looks at every automation, in every app and workspace.</dd>
         <dt><span class="lg-you">Automation 1, 2, 3…</span></dt><dd>Your automations as App Builder stores them, grouped by workspace: rows in APEX's tables with a schedule, a status and a next due time. They are not scheduler jobs. Their schedule can be minutes, hourly, daily or weekly; the 2-minute check only decides how soon after the due time a run can start.</dd>
         <dt><span class="lg-apx">APEX$AUTOMATION_{id_n}</span></dt><dd>Appears only for an automation that's due at this check: a one-off job that runs that automation once, then deletes itself.</dd>
@@ -388,9 +391,55 @@ footer{color:var(--muted);font-size:.8rem}
     <div class="map" style="margin-top:12px;padding:0"><svg id="flowSvg" viewBox="0 0 1072 380" role="group" aria-label="Swimlane flow of one automation run: who does what at each step"></svg></div>
     <p class="small" style="margin:4px 0 0">One column per step; click a column to jump to it. Columns are steps, not equal amounts of time: steps 4 to 10 all happen within one second.</p>
     <div class="panes">
-      <div class="pane"><h4>DBA_SCHEDULER_JOBS (DBA only)</h4><ul id="vJobs"></ul></div>
+      <div class="pane"><h4>What the scheduler holds right now: DBA_SCHEDULER_JOBS view (DBA only)</h4><ul id="vJobs"></ul></div>
       <div class="pane"><h4>APEX_AUTOMATION_LOG</h4><ul id="vLog"></ul></div>
       <div class="pane"><h4>Your table {your_table}</h4><ul id="vTab"></ul></div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin:0 0 6px;font-size:1rem">DBMS_SCHEDULER or DBA_SCHEDULER_JOBS? Two different things</h3>
+      <div class="wrap"><table class="pkgview">
+        <thead><tr><th>Name</th><th>What it is</th><th>What you do with it</th><th>In the lab</th></tr></thead>
+        <tbody>
+          <tr><td><code>DBMS_SCHEDULER</code></td><td>A <b>PL/SQL package</b>: the scheduler's controls</td><td><i>Change</i> jobs: create, enable, disable, set the repeat interval</td><td><code>dbms_scheduler.set_attribute('{apex_schema}.ORACLE_APEX_AUTOMATIONS', 'repeat_interval', 'FREQ=MINUTELY;INTERVAL=3;BYSECOND=5')</code></td></tr>
+          <tr><td><code>DBA_SCHEDULER_JOBS</code></td><td>A <b>read-only view</b> in the data dictionary</td><td><i>See</i> the jobs the scheduler holds: owner, repeat interval, next run time, state</td><td><code>select job_name, repeat_interval, next_run_date from dba_scheduler_jobs where job_name = 'ORACLE_APEX_AUTOMATIONS'</code></td></tr>
+        </tbody></table></div>
+      <p class="small" style="margin-bottom:0"><b>Analogy:</b> DBMS_SCHEDULER is the TV remote and DBA_SCHEDULER_JOBS is the TV guide on screen. In section 5 the interval was changed with the remote (SET_ATTRIBUTE) and the change showed in the guide (REPEAT_INTERVAL, NEXT_RUN_DATE). The view comes in three sizes: <code>USER_SCHEDULER_JOBS</code> (your own jobs), <code>ALL_SCHEDULER_JOBS</code> (jobs you may see) and <code>DBA_SCHEDULER_JOBS</code> (every job, needs DBA rights).</p>
+    </div>
+
+    <div class="card" style="margin-top:12px" id="failed">
+      <h3 style="margin:0 0 6px;font-size:1rem">What if a run fails? <span class="tag tested">tested</span></h3>
+      <p class="small" style="margin-top:0">A throwaway automation whose only action was <code>raise_application_error(-20001, 'Deliberate test failure')</code>, scheduled every minute, watched every 50 ms as a DBA.</p>
+      <div class="two">
+        <div>
+          <p style="margin:0 0 4px"><b>The one-off job is deleted after a failure too</b></p>
+          <ol class="proof">
+            <li><b>15:47:05.247</b> appears, SCHEDULED</li>
+            <li><b>15:47:05.360</b> RUNNING</li>
+            <li><b>15:47:05.592</b> gone: it dropped itself, just like after a successful run</li>
+          </ol>
+        </div>
+        <div>
+          <p style="margin:0 0 4px"><b>Where the failure shows, and where it doesn't</b></p>
+          <div class="wrap"><table class="pkgview">
+            <thead><tr><th>Where you look</th><th>It said</th></tr></thead>
+            <tbody>
+              <tr><td><code>DBA_SCHEDULER_JOB_RUN_DETAILS</code></td><td class="bad-cell"><b>SUCCEEDED</b>, error 0</td></tr>
+              <tr><td><code>APEX_AUTOMATION_LOG</code></td><td class="ok-cell"><b>FAILURE</b></td></tr>
+              <tr><td><code>APEX_AUTOMATION_MSG_LOG</code></td><td class="ok-cell">ORA-20001: Deliberate test failure</td></tr>
+              <tr><td>The automation (Error Handling = Ignore)</td><td>still Active, runs again when due</td></tr>
+            </tbody></table></div>
+        </div>
+      </div>
+      <p style="margin:8px 0 4px"><b>Why:</b> APEX catches the error inside its own code, so the scheduler job itself finishes normally. <b>Watching only the scheduler misses every automation failure.</b> Check APEX's log instead (a developer can run this):</p>
+<pre id="failSql">select l.automation_name, l.status_code, l.start_timestamp, m.message
+from   apex_automation_log l
+left   join apex_automation_msg_log m on m.automation_log_id = l.id
+where  l.application_id = {app_id}
+and    l.status_code = 'FAILURE'
+order  by l.start_timestamp desc;</pre>
+      <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="failSql">Copy query</button><span class="small" aria-live="polite" data-copymsg="failSql"></span></div>
+      <p class="small" style="margin-bottom:0">Or App Builder → Automations → Execution Log, which showed the run as <i>Failure</i>. Not tested: the other Error Handling choices, Terminate Automation and Disable Automation.</p>
     </div>
     <details style="margin-top:10px"><summary class="small">Step list (the same run as text)</summary><ol class="steps" id="pSteps"></ol></details>
   </div>
@@ -780,7 +829,7 @@ job_queue_processes    4
 </div>
   <div class="card" style="margin-top:12px">
     <h3 style="margin:0 0 6px;font-size:1.02rem">Questions a DBA may ask</h3>
-    <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>How sure</th></tr></thead><tbody><tr><td>Is it a normal scheduler job?</td><td>Yes. DBMS_SCHEDULER, type STORED_PROCEDURE, owned by {apex_schema}, created by SYS, in DEFAULT_JOB_CLASS.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is there one job per automation?</td><td>One permanent job for all of them, plus a transient APEX$AUTOMATION_{automation_id} for each due run, which drops itself.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Where does an automation&#x27;s schedule live?</td><td>In APEX&#x27;s own tables (APEX_APPL_AUTOMATIONS), not in the scheduler. Enabling an automation creates no job.</td><td><span class="tag tested">tested</span></td></tr><tr><td>What does it cost?</td><td>657 checks used 5 seconds in total: a few milliseconds each.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Can the 2 minutes be changed?</td><td>Yes, with DBMS_SCHEDULER.SET_ATTRIBUTE. Runs followed the check at 3 and 1 minute (section 5).</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is that supported, and does an upgrade reset it?</td><td>Not known. Treat it as an APEX-owned setting and check it again after upgrades.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>What happens if it&#x27;s disabled?</td><td>Every scheduled automation stops, because it is the only automations job.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>Does the app&#x27;s schema need a grant?</td><td>CREATE JOB. Without it APEX refuses to activate a scheduled automation (ORA-01031), even though the job that runs is owned by {apex_schema}.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Does ORDS need to be up?</td><td>Not for runs. ORDS only serves the APEX screens; runs start inside the database.</td><td><span class="tag inferred">inferred</span></td></tr></tbody></table></div>
+    <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>How sure</th></tr></thead><tbody><tr><td>Is it a normal scheduler job?</td><td>Yes. DBMS_SCHEDULER, type STORED_PROCEDURE, owned by {apex_schema}, created by SYS, in DEFAULT_JOB_CLASS.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is there one job per automation?</td><td>One permanent job for all of them, plus a transient APEX$AUTOMATION_{automation_id} for each due run, which drops itself.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Where does an automation&#x27;s schedule live?</td><td>In APEX&#x27;s own tables (APEX_APPL_AUTOMATIONS), not in the scheduler. Enabling an automation creates no job.</td><td><span class="tag tested">tested</span></td></tr><tr><td>What does it cost?</td><td>657 checks used 5 seconds in total: a few milliseconds each.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Can the 2 minutes be changed?</td><td>Yes, with DBMS_SCHEDULER.SET_ATTRIBUTE. Runs followed the check at 3 and 1 minute (section 5).</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is that supported, and does an upgrade reset it?</td><td>Not known. Treat it as an APEX-owned setting and check it again after upgrades.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>What happens if it&#x27;s disabled?</td><td>Every scheduled automation stops, because it is the only automations job.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>Does the app&#x27;s schema need a grant?</td><td>CREATE JOB. Without it APEX refuses to activate a scheduled automation (ORA-01031), even though the job that runs is owned by {apex_schema}.</td><td><span class="tag tested">tested</span></td></tr><tr><td>The scheduler says SUCCEEDED. Did the automation work?</td><td>Not necessarily. In a test, an automation whose code raised an error was logged as SUCCEEDED by the scheduler; only APEX_AUTOMATION_LOG said FAILURE, with the error in APEX_AUTOMATION_MSG_LOG. Monitor APEX&#39;s log, not just the scheduler.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Does ORDS need to be up?</td><td>Not for runs. ORDS only serves the APEX screens; runs start inside the database.</td><td><span class="tag inferred">inferred</span></td></tr></tbody></table></div>
   </div>
 </section>
 
@@ -1713,6 +1762,7 @@ const PROOF = [
   'Signed in as the developer schema and tried the same questions. The APEX views work; the scheduler\'s APEX jobs are invisible (0 rows, or ORA-00942).',
   'Changed the check itself, as a DBA, to every 3 minutes and then every 1 minute, with an automation due every minute. It ran every 3 minutes, then every minute, following the check. Then put the check back to every 2 minutes.',
   'Measured the check\'s cost from the scheduler\'s run history: 657 checks used 5 seconds in total.',
+  'Ran an automation that fails on purpose: its one-off job still dropped itself (0.35 s), the scheduler logged SUCCEEDED, and only APEX_AUTOMATION_LOG said FAILURE with the error message.',
   'Cleaned up: dropped the job and table, deleted the automation in App Builder (there\'s no API for that in APEX 24.1) and took CREATE JOB away again.'
 ];
 $('#proofList').innerHTML = PROOF.map(p => `<li>${esc(p)} <span class="tag tested">tested</span></li>`).join('');
@@ -1752,7 +1802,8 @@ const QUIZ = [
   {q:'You have 10 scheduled automations across two workspaces. How many scheduler jobs run the checks?', o:['10','2, one per workspace','1: ORACLE_APEX_AUTOMATIONS, which starts a one-off job for each automation that is due'], a:2, w:'The check job takes no arguments and belongs to no app, and there is only one. Each run reads every automation and creates APEX$AUTOMATION_{automation_id} for each one due.'},
   {q:'Automation 1 loads staging from an API; Automation 2 merges staging into core. How do you make sure 2 never runs before 1 has finished?', o:['Schedule 2 thirty minutes after 1 and nothing else','Either chain them (2 On Demand, started by 1\'s last action) or schedule both and give 2 a guard query that only returns finished, unmerged loads','Run both every minute'], a:1, w:'Both were tested in the lab. Chained: APEX logged 2 with IS_JOB = No, because it ran inside 1\'s run. Guarded: the merge logged NO_ACTION when no finished load existed, merged load 4 once it did, and did nothing on a second try. Two plain schedules are linked only by the clock.'},
   {q:'The API returns 2 carts: one with 4 products, one with 2. How many rows land in the flat CART_STAGE table, and how many in CART_HEADER?', o:['2 and 2','6 and 2','6 and 6'], a:1, w:'Seen in the lab: JSON_TABLE with NESTED PATH makes one staging row per line (6), repeating the header values; the merge then keeps one CART_HEADER row per cart (2) and 6 CART_LINE rows.'},
-  {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to {apex_schema}.'}
+  {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to {apex_schema}.'},
+  {q:'An automation\'s code raises an error. What does DBA_SCHEDULER_JOB_RUN_DETAILS show for its one-off job?', o:['FAILED, with the error number','SUCCEEDED: APEX catches the error; the failure is only in APEX_AUTOMATION_LOG','Nothing: failed jobs are not logged'], a:1, w:'Tested in the lab: the scheduler logged SUCCEEDED with error 0, while APEX_AUTOMATION_LOG said FAILURE and APEX_AUTOMATION_MSG_LOG had ORA-20001. The one-off job was dropped either way.'}
 ];
 let right = 0, answered = 0;
 function buildQuiz(){
