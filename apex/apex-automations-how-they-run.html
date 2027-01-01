@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-a2KcLMeMfiQ/YwB4J024TyvQanmI6tdVj/mvjIHeHGw='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-oo7TFjcWi5HnnIcqEwnfQwLvBaCxUJQidc0Nj0LjqIs='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -194,6 +194,13 @@ ol.proof li{padding-left:4px}
 @media (max-width:560px){.fkey dl{grid-template-columns:minmax(0,1fr)}}
 
 #fanSvg{min-width:900px}
+.chip-svg{cursor:pointer}
+.chip-svg rect{fill:var(--a-soft);stroke:var(--a);stroke-width:1}
+.chip-svg text{font:600 10.5px var(--mono);fill:var(--a)}
+.chip-svg.chip-why rect{fill:var(--hot-soft);stroke:var(--hot)}
+.chip-svg.chip-why text{fill:var(--hot)}
+.chip-svg:focus{outline:none}
+.chip-svg:focus rect,.chip-svg:hover rect{stroke-width:2}
 .cap{font:600 11.5px var(--sans);fill:var(--fg);opacity:.8}
 .zone-db{fill:none;stroke:var(--line);stroke-width:1.5}
 .zone{fill:var(--chip);stroke:var(--line);stroke-width:1;opacity:.9}
@@ -301,7 +308,7 @@ footer{color:var(--muted);font-size:.8rem}
       <span class="lg-you"><b>Your automations</b></span>
       <span style="color:var(--hot)"><b>Due at this check</b></span>
     </div>
-    <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p id="fWhatP" style="margin:0">Each zone says who owns it. Click any box for what it does, or open "More detail" below for everything at once.</p></div>
+    <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p class="small" id="fWhatWho" hidden style="margin:0 0 4px"></p><p id="fWhatP" style="margin:0">Each zone says who owns it. Click any box for what it does, a <b>SQL ▸</b> chip for a query to check it yourself, or <b>why every 2 min?</b></p><pre id="fWhatQ" hidden></pre><div class="row" id="fWhatCopyRow" hidden style="margin:6px 0 0"><button class="btn ghost" data-copy="fWhatQ">Copy query</button><span class="small" aria-live="polite" data-copymsg="fWhatQ"></span></div></div>
     <details class="fkey"><summary><b>More detail on each zone, box and line</b></summary>
       <dl>
         <dt>Outer boxes</dt><dd>Where things live. Everything is inside the database: the scheduler (owned by SYS), APEX's own schema {apex_schema} (the check, the automation settings, the jobs it creates), and your app schemas, where the automation's code runs. ORDS and the browser are not involved in a run.</dd>
@@ -1225,7 +1232,7 @@ function fJump(){
 }
 function fDraw(msg){
   /* bird's-eye layout: database > scheduler zone | APEX schema zone (check, settings by workspace, jobs) | app schemas zone */
-  const W = 1072, boxH = 40, gap = 10, headH = 22, top = 108;
+  const W = 1072, boxH = 40, gap = 10, headH = 22, top = 132;
   const groups = ['workspace A', 'workspace B'].map(ws => ({ws, items: autos.filter(a => a.ws === ws)})).filter(g => g.items.length);
   let y = top; const pos = new Map(), gpos = [];
   groups.forEach(g => { const gy = y; y += headH; g.items.forEach(a => { pos.set(a, y); y += boxH + gap; }); gpos.push({ws: g.ws, y0: gy, y1: y - gap + 6}); y += 12; });
@@ -1237,6 +1244,12 @@ function fDraw(msg){
   h += `<rect class="zone" x="204" y="44" width="680" height="${bottom - 30}" rx="12"/><text class="lane" x="216" y="64">APEX's own schema</text><text class="cap" x="216" y="82">owner: {apex_schema}</text><text class="cap" x="216" y="97">installed with APEX</text>`;
   h += `<rect class="zone" x="896" y="44" width="164" height="${bottom - 30}" rx="12"/><text class="lane" x="906" y="64">Your app schemas</text><text class="cap" x="906" y="82">owner: your app</text><text class="cap" x="906" y="97">code runs here</text>`;
   h += `<text class="note" x="446" y="90">automation settings (APEX tables)</text><text class="note" x="664" y="90">jobs it creates</text>`;
+  const chip = (x, y, label, key, kind) => `<g class="chip-svg ${kind || ''}" data-chip="${key}" tabindex="0" role="button" aria-label="${label}"><rect x="${x}" y="${y}" width="${Math.round(label.length * 6.4 + 16)}" height="18" rx="9"/><text x="${x + 8}" y="${y + 12.5}">${label}</text></g>`;
+  h += chip(34, 104, 'SQL ▸ see the alarm', 'alarm');
+  h += chip(216, 104, 'why every 2 min?', 'why2', 'chip-why');
+  h += chip(446, 100, 'SQL ▸ see schedules', 'settings');
+  h += chip(664, 100, 'SQL ▸ see runs', 'jobs');
+  h += chip(906, 104, 'SQL ▸ did it work?', 'results');
   h += `<g class="node o-sch" data-k="sch" tabindex="0" role="button" aria-label="What is DBMS_SCHEDULER?"><rect x="30" y="${mid}" width="154" height="56" rx="10"/><text class="t" x="40" y="${mid + 24}">DBMS_SCHEDULER</text><text class="s" x="40" y="${mid + 42}">alarm every 2 min :05</text></g><text class="note" x="32" y="${mid + 76}">starts the check</text><text class="note" x="32" y="${mid + 91}">every 2 minutes</text>`;
   h += `<path class="edge" d="M184 ${mid + 28} L214 ${mid + 28}"/>`;
   h += `<g class="node o-apx${fChecks ? ' lit' : ''}" data-k="disp" tabindex="0" role="button" aria-label="What is ORACLE_APEX_AUTOMATIONS?"><rect x="214" y="${mid}" width="220" height="56" rx="10"/><text class="t" x="224" y="${mid + 24}">ORACLE_APEX_AUTOMATIONS</text><text class="s" x="224" y="${mid + 42}">checks: ${fChecks}</text></g><text class="note" x="216" y="${mid + 76}">one job serves every automation,</text><text class="note" x="216" y="${mid + 91}">in every app and workspace</text>`;
@@ -1273,7 +1286,26 @@ $('#fTable').addEventListener('change', e => { const s = e.target.closest('[data
 $('#fTable').addEventListener('click', e => { const d = e.target.closest('[data-d]'); if (!d) return; const a = autos[+d.dataset.d]; autos.splice(+d.dataset.d, 1); fLast = fLast.filter(x => x !== a); fDraw(`Automation ${a.n} deleted in App Builder. APEX removes its row from its own tables, and the next check simply won't see it. There was no scheduler job of its own to drop. In the lab, a deleted automation's past runs stayed in APEX_AUTOMATION_LOG, with the name column empty.`); });
 $('#fTable').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const a = autos[+b.dataset.t]; a.on = !a.on; if (a.on && schMin(a.sch)) a.due = fNextDue(fTime, schMin(a.sch)); fDraw(`Automation ${a.n} ${a.on ? 'switched on: APEX stored its next due time' : 'disabled: the check will skip it'}. Still no new scheduler job.`); });
 $('#fAdd').onclick = () => { const n = autos.reduce((m, a) => Math.max(m, a.n), 0) + 1; const a = {n, app:`{app_${(n % 3) + 1}}`, ws: n % 2 ? 'workspace A' : 'workspace B', sch:'2', on:true}; a.due = fNextDue(fTime, 2); autos.push(a); fDraw(`Added automation ${n}. Notice the scheduler side didn't change: still one ORACLE_APEX_AUTOMATIONS job, whatever the number of automations.`); };
+const CHIPS = {
+  alarm: ['See the 2-minute alarm yourself', 'DBA (needs DBA_SCHEDULER_JOBS)', 'The schedule the APEX installer set on ORACLE_APEX_AUTOMATIONS, and when it next goes off. In the lab: FREQ=MINUTELY;INTERVAL=2;BYSECOND=5, TRUE, SCHEDULED.',
+    "select job_name, repeat_interval, enabled, state,\n       to_char(next_run_date, 'HH24:MI:SS') next_run\nfrom   dba_scheduler_jobs\nwhere  job_name = 'ORACLE_APEX_AUTOMATIONS';"],
+  why2: ['Why every 2 minutes?', '', 'It is what the APEX installer set; the lab shows what was set, not Oracle\'s reason. What it means in practice, measured in the lab: a due automation starts at most about 2 minutes late, and each check takes a few milliseconds (657 checks used 5 seconds in total). A DBA can change it, and runs follow the new setting: section 5, tested at 1 and 3 minutes.', ''],
+  settings: ['See your automations\' schedules', 'Developer (your app\'s schema; no DBA rights needed)', 'Each automation\'s schedule, status and next due time, straight from APEX\'s tables. In the lab: FREQ=MINUTELY;INTERVAL=2, ACTIVE, next due 00:15:00.',
+    "select name, polling_interval, polling_status_code,\n       polling_next_run_timestamp\nfrom   apex_appl_automations\nwhere  application_id = {app_id};"],
+  jobs: ['See the one-off jobs\' runs', 'DBA (needs DBA_SCHEDULER_JOB_RUN_DETAILS)', 'Each APEX$AUTOMATION_ job deletes itself in under a second, so look at its run history instead. In the lab: one SUCCEEDED row per run.',
+    "select job_name, actual_start_date, status, error#\nfrom   dba_scheduler_job_run_details\nwhere  job_name like 'APEX$AUTOMATION%'\norder  by actual_start_date desc;"],
+  results: ['Did the automation\'s code work?', 'Developer (your app\'s schema; no DBA rights needed)', 'APEX\'s own log of every run. IS_JOB = Yes means the scheduler ran it; STATUS_CODE shows SUCCESS or the failure. The same list is in App Builder → Automations → Execution Log.',
+    "select automation_name, is_job, status_code, start_timestamp\nfrom   apex_automation_log\nwhere  application_id = {app_id}\norder  by start_timestamp desc;"]
+};
+function fChip(key){
+  const [title, who, text, sql] = CHIPS[key];
+  $('#fWhatT').textContent = title; $('#fWhatP').textContent = text;
+  $('#fWhatWho').hidden = !who; $('#fWhatWho').textContent = who ? 'Who can run it: ' + who : '';
+  $('#fWhatQ').hidden = !sql; $('#fWhatQ').textContent = sql; $('#fWhatCopyRow').hidden = !sql;
+  const m = document.querySelector('[data-copymsg="fWhatQ"]'); if (m) m.textContent = '';
+}
 function fExplain(k, n, ws){
+  $('#fWhatWho').hidden = true; $('#fWhatQ').hidden = true; $('#fWhatCopyRow').hidden = true;
   const a = autos.find(x => x.n === n), sch = a ? SCH.find(s => s[0] === a.sch)[1] : '';
   const T = {
     sch: ['DBMS_SCHEDULER', 'The database\'s built-in alarm clock and job runner, owned by SYS. APEX set one alarm on it: start ORACLE_APEX_AUTOMATIONS on the calendar FREQ=MINUTELY;INTERVAL=2;BYSECOND=5, which means every 2 minutes at 5 seconds past the minute (00:59:05, 01:01:05, 01:03:05 in the lab). It knows nothing about individual automations. It also runs the one-off jobs the check creates, as background sessions inside the database.'],
@@ -1284,8 +1316,8 @@ function fExplain(k, n, ws){
   }[k];
   if (T && T[1]) { $('#fWhatT').textContent = T[0]; $('#fWhatP').textContent = T[1]; }
 }
-$('#fanSvg').addEventListener('click', e => { const g = e.target.closest('[data-k]'); if (g) fExplain(g.dataset.k, +g.dataset.n, g.dataset.ws); });
-$('#fanSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-k]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fExplain(g.dataset.k, +g.dataset.n, g.dataset.ws); } });
+$('#fanSvg').addEventListener('click', e => { const c = e.target.closest('[data-chip]'); if (c) { fChip(c.dataset.chip); return; } const g = e.target.closest('[data-k]'); if (g) fExplain(g.dataset.k, +g.dataset.n, g.dataset.ws); });
+$('#fanSvg').addEventListener('keydown', e => { const c = e.target.closest('[data-chip]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fChip(c.dataset.chip); return; } const g = e.target.closest('[data-k]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fExplain(g.dataset.k, +g.dataset.n, g.dataset.ws); } });
 $('#fNext').onclick = () => fCheck();
 $('#fJump').onclick = fJump;
 $('#fReset').onclick = () => { fStop(); fInit(); };
