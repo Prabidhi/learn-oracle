@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-sGLrpfalAqMkIH6+rVtiatDt1uqZ8mJDugKWqLgUkQI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-oiFXznpv24RjK/ZIAQH/RKZSZiEGbkY57sy/hqkDWNc='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -251,6 +251,15 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .pkgview td:first-child code{white-space:nowrap;overflow-wrap:normal}
 .bad-cell{background:var(--bad-soft)}
 .ok-cell{background:var(--ok-soft)}
+#miniSvg{min-width:940px}
+.zone.zone-on{stroke:var(--hot);stroke-width:2.5;fill:var(--hot-soft);opacity:1}
+.where-now{margin:8px 0 0;font-weight:600;color:var(--hot)}
+.node.mini.absent{opacity:.25}
+.node.mini.absent rect{stroke-dasharray:4 3}
+.fsel{fill:var(--a-soft)}
+.flabel{fill:transparent;cursor:pointer}
+.flabel:focus{outline:none;stroke:var(--fg);stroke-width:1.5}
+
 /* dba briefing */
 .brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
@@ -388,8 +397,10 @@ footer{color:var(--muted);font-size:.8rem}
       <button class="btn ghost" id="pReset">Reset</button>
     </div>
     <div class="say" id="pSay" aria-live="polite"></div>
-    <div class="map" style="margin-top:12px;padding:0"><svg id="flowSvg" viewBox="0 0 1072 380" role="group" aria-label="Swimlane flow of one automation run: who does what at each step"></svg></div>
-    <p class="small" style="margin:4px 0 0">One column per step; click a column to jump to it. Columns are steps, not equal amounts of time: steps 4 to 10 all happen within one second.</p>
+    <div class="map" style="margin-top:12px;padding:0"><svg id="miniSvg" viewBox="0 0 1072 196" role="group" aria-label="Where each player lives, lit for the current step"></svg></div>
+    <p class="where-now" id="whereNow" aria-live="polite"></p>
+    <div class="map" style="margin-top:6px;padding:0"><svg id="flowSvg" viewBox="0 0 1072 380" role="group" aria-label="Swimlane flow of one automation run: who does what at each step"></svg></div>
+    <p class="small" style="margin:4px 0 0">The map above lights the players acting at this step; click a box on the map, or a lane name, to highlight that player in both. One column per step; click a column to jump to it. Columns are steps, not equal amounts of time: steps 4 to 10 all happen within one second.</p>
     <div class="panes">
       <div class="pane"><h4>What the scheduler holds right now: DBA_SCHEDULER_JOBS view (DBA only)</h4><ul id="vJobs"></ul></div>
       <div class="pane"><h4>APEX_AUTOMATION_LOG</h4><ul id="vLog"></ul></div>
@@ -1371,6 +1382,43 @@ const FEV = [
 ];
 /* [step index, from lane, to lane] */
 const FAR = [[1, 1, 2], [3, 1, 2], [4, 2, 3], [5, 1, 3], [6, 3, 4], [6, 3, 5], [8, 4, 5]];
+let selLane = null;
+/* the same six players as the swimlane lanes, placed where they live */
+const MINI = [
+  {l: 0, x: 440, y: 54,  w: 190, t: 'Automation settings', s: 'APEX tables'},
+  {l: 1, x: 32,  y: 108, w: 146, t: 'DBMS_SCHEDULER',      s: 'job scheduler'},
+  {l: 2, x: 210, y: 108, w: 216, t: 'ORACLE_APEX_AUTOMATIONS', s: 'the check'},
+  {l: 3, x: 440, y: 130, w: 190, t: 'APEX$AUTOMATION_{id}', s: 'one-off job'},
+  {l: 5, x: 650, y: 130, w: 178, t: 'APEX_AUTOMATION_LOG', s: "APEX's log"},
+  {l: 4, x: 862, y: 108, w: 190, t: 'Your code',            s: '{your_schema}'}
+];
+const MEDGE = {'1-2': 'M178 130 L210 130', '2-0': 'M426 122 C 434 122, 432 76, 440 76', '2-3': 'M426 138 C 434 138, 432 152, 440 152',
+  '1-3': 'M105 108 C 105 40, 380 40, 470 130', '3-4': 'M630 146 C 700 112, 800 112, 862 130', '3-5': 'M630 152 L650 152', '4-5': 'M862 146 C 845 170, 835 170, 828 158'};
+const LANE_ZONE = {0: 'apex', 1: 'sys', 2: 'apex', 3: 'apex', 4: 'app', 5: 'apex'};
+const ZONE_NAME = {sys: 'Scheduler (SYS)', apex: "APEX's own schema ({apex_schema})", app: 'your app schema ({your_schema})'};
+function activeZones(cur){ const z = []; FEV.forEach(([s, l]) => { if (s === cur && !z.includes(LANE_ZONE[l])) z.push(LANE_ZONE[l]); }); return ['sys', 'apex', 'app'].filter(k => z.includes(k)); }
+function drawMini(cur){
+  const ev = {}; FEV.forEach(([s, l, lab]) => { if (s === cur) ev[l] = lab; });
+  const az = activeZones(cur);
+  let h = `<rect class="zone-db" x="6" y="6" width="1060" height="184" rx="14"/><text class="lane" x="20" y="24">Inside the database · where each player lives</text>`;
+  h += `<rect class="zone${az.includes('sys') ? ' zone-on' : ''}" x="18" y="32" width="172" height="150" rx="10"/><text class="lane" x="28" y="48">Scheduler · SYS</text>`;
+  h += `<rect class="zone${az.includes('apex') ? ' zone-on' : ''}" x="202" y="32" width="638" height="150" rx="10"/><text class="lane" x="212" y="48">{apex_schema} · APEX's own schema</text>`;
+  h += `<rect class="zone${az.includes('app') ? ' zone-on' : ''}" x="852" y="32" width="210" height="150" rx="10"/><text class="lane" x="862" y="48">Your app schema</text>`;
+  const litE = FAR.filter(([s]) => s === cur).map(([, a, b]) => a + '-' + b);
+  Object.entries(MEDGE).forEach(([k, d]) => { h += `<path class="edge${litE.includes(k) ? ' hot' : ''}" d="${d}"/>`; });
+  MINI.forEach(b => {
+    const isJob = b.l === 3, exists = !isJob || (cur >= 4 && cur <= 9);
+    const lit = ev[b.l] !== undefined, sel = selLane === b.l;
+    const cls = `node mini o-${LANES[b.l][2]}${lit ? ' lit' : ''}${sel ? ' picked' : ''}${!exists ? ' absent' : ''}`;
+    const sub = lit ? ev[b.l] : (isJob && cur < 4 ? 'not created yet' : b.s);
+    h += `<g class="${cls}" data-lane="${b.l}" tabindex="0" role="button" aria-label="${esc(b.t)}: ${esc(sub)}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="44" rx="9"/>`
+       + `<text class="t" x="${b.x + 10}" y="${b.y + 18}">${esc(b.t)}</text><text class="s" x="${b.x + 10}" y="${b.y + 35}">${esc(sub)}</text></g>`;
+  });
+  $('#miniSvg').innerHTML = h;
+  $('#whereNow').textContent = 'Step ' + (cur + 1) + ' · happening in: ' + az.map(k => ZONE_NAME[k]).join(' → ');
+}
+$('#miniSvg').addEventListener('click', e => { const g = e.target.closest('[data-lane]'); if (g) { selLane = selLane === +g.dataset.lane ? null : +g.dataset.lane; showStep(); } });
+$('#miniSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-lane]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selLane = selLane === +g.dataset.lane ? null : +g.dataset.lane; showStep(); } });
 function drawFlow(cur){
   const X0 = 196, CW = 87, Y0 = 70, LH = 50, cx = i => X0 + i * CW + CW / 2, ly = l => Y0 + l * LH + LH / 2;
   let h = `<text class="note" x="${cx(3) - 38}" y="16">all of this: under 1 second</text><path class="edge" d="M${X0 + 3 * CW + 4} 22 L${X0 + 3 * CW + 4} 28 L${X0 + 10 * CW - 4} 28 L${X0 + 10 * CW - 4} 22"/>`;
@@ -1380,7 +1428,9 @@ function drawFlow(cur){
   });
   LANES.forEach(([t1, t2, o], l) => {
     const y = Y0 + l * LH;
+    if (selLane === l) h += `<rect class="fsel" x="4" y="${y + 2}" width="${X0 + 10 * CW - 4}" height="${LH - 4}" rx="6"/>`;
     h += `<line class="flane" x1="8" y1="${y + LH}" x2="${X0 + 10 * CW}" y2="${y + LH}"/>`;
+    h += `<rect class="flabel" data-lane="${l}" x="4" y="${y + 2}" width="${X0 - 12}" height="${LH - 4}" rx="6" tabindex="0" role="button" aria-label="Highlight ${esc(t1)} on the map"/>`;
     h += `<text class="flt lane-${o}" x="12" y="${y + 22}">${esc(t1)}</text><text class="fls" x="12" y="${y + 38}">${esc(t2)}</text>`;
   });
   /* the one-off job's life: created at step 5, gone after step 10 */
@@ -1395,9 +1445,10 @@ function drawFlow(cur){
   h = `<defs><marker id="fhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="fheadp"/></marker></defs>` + h;
   $('#flowSvg').innerHTML = h;
 }
-$('#flowSvg').addEventListener('click', e => { const g = e.target.closest('[data-fs]'); if (g) { stopPlay(); step = +g.dataset.fs; showStep(); } });
+$('#flowSvg').addEventListener('click', e => { const lb = e.target.closest('[data-lane]'); if (lb) { selLane = selLane === +lb.dataset.lane ? null : +lb.dataset.lane; showStep(); return; } const g = e.target.closest('[data-fs]'); if (g) { stopPlay(); step = +g.dataset.fs; showStep(); } });
 $('#flowSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-fs]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); stopPlay(); step = +g.dataset.fs; showStep(); } });
 function showStep(){
+  drawMini(step);
   drawFlow(step);
   const s = RUNS[step];
   $('#clk').textContent = s.t; $('#pSay').textContent = s.say;
