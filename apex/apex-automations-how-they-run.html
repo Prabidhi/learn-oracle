@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-upIDLd0bwrDlercHawdtjNa5BdVG7KObGs1nju4qTLY='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How APEX Runs Automations</title>
+<meta name="description" content="What really happens when an Oracle APEX automation runs: one dispatcher job, a one-off scheduler job per run, your code in your schema, and what a developer versus a DBA can see. Proven in a practice lab.">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--fg:#1c2530;--muted:#5d6876;--line:#d6dce3;--chip:#eef1f4;--a:#0b6a85;--a-soft:#e1eff4;--hot:#c46f00;--hot-soft:#fff0d9;--ok:#23804f;--ok-soft:#e3f5e8;--bad:#b42318;--bad-soft:#fde8e8;--on-a:#fff;
+  --apx:#7a4fb5;--you:#0b6a85;--sch:#c46f00;--ords:#6a7584;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme="dark"]{--bg:#0d1117;--panel:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--chip:#21262d;--a:#56b7d2;--a-soft:#122f39;--hot:#ffb547;--hot-soft:#3a2a12;--ok:#5cc48b;--ok-soft:#10301b;--bad:#ff7b72;--bad-soft:#3d1518;--on-a:#0d1117;
+  --apx:#c39bff;--you:#56b7d2;--sch:#ffb547;--ords:#8b949e}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0d1117;--panel:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--chip:#21262d;--a:#56b7d2;--a-soft:#122f39;--hot:#ffb547;--hot-soft:#3a2a12;--ok:#5cc48b;--ok-soft:#10301b;--bad:#ff7b72;--bad-soft:#3d1518;--on-a:#0d1117;
+  --apx:#c39bff;--you:#56b7d2;--sch:#ffb547;--ords:#8b949e}}
+:root[data-theme="twilight"]{--bg:#231f38;--panel:#2b2544;--fg:#f6ebe6;--muted:#b9aac4;--line:#433a63;--chip:#352e52;--a:#7ee2c0;--a-soft:#24404a;--hot:#ffc76b;--hot-soft:#4a3a2a;--ok:#8ee6b0;--ok-soft:#24394a;--bad:#ff9a9a;--bad-soft:#4a2b3f;--on-a:#211b33;
+  --apx:#d2a8ff;--you:#7ee2c0;--sch:#ffc76b;--ords:#b9aac4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+header,main,footer{max-width:1180px;margin:0 auto;padding:20px}
+header h1{margin:0 0 6px;font-size:1.65rem}
+header p{margin:0;color:var(--muted)}
+.idea{margin-top:12px;padding:12px 16px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.banner{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--hot-soft);font-size:.88rem}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav>div{max-width:1180px;margin:0 auto;padding:8px 20px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav a{font-size:.82rem;text-decoration:none;color:var(--fg);padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.themes{display:flex;gap:2px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.themes button{font:inherit;font-size:.78rem;border:0;background:none;color:var(--muted);padding:5px 11px;border-radius:999px;cursor:pointer}
+.themes button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+section{margin:30px 0;scroll-margin-top:70px}
+section>h2{margin:0 0 4px;font-size:1.28rem}
+.lead{margin:0 0 12px;color:var(--muted);max-width:78ch}
+.analogy{border-left:3px solid var(--a);background:var(--a-soft);padding:8px 12px;margin:0 0 14px;max-width:90ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+code{font-family:var(--mono);font-size:.86em;background:var(--chip);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font:12.5px/1.5 var(--mono);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 0;overflow-x:auto;white-space:pre}
+.tag{display:inline-block;font:600 .66rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;vertical-align:middle}
+.tag.tested{background:var(--ok-soft);color:var(--ok)}
+.tag.inferred{background:var(--hot-soft);color:var(--hot)}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.detail p{overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{font:inherit;font-size:.86rem;font-weight:600;color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:var(--on-a)}
+.btn{font:inherit;font-weight:600;font-size:.9rem;border-radius:7px;padding:7px 15px;cursor:pointer;border:1px solid var(--a);background:var(--a);color:var(--on-a)}
+.btn.ghost{background:transparent;color:var(--a)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.small{font-size:.85rem;color:var(--muted)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.node:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+/* map */
+.map{padding:8px;overflow-x:auto}
+.map svg{display:block;width:100%;min-width:820px;height:auto}
+.edge{fill:none;stroke:var(--line);stroke-width:2}
+.edge.hot{stroke:var(--hot);stroke-width:3}
+.lane{font:600 11px var(--mono);fill:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.note{font:italic 12px var(--sans);fill:var(--muted)}
+.node{cursor:pointer}
+.node:focus{outline:none}
+.node rect{fill:var(--panel);stroke-width:2}
+.node .t{font:700 12.5px var(--sans);fill:var(--fg)}
+.node .s{font:11px var(--mono);fill:var(--muted)}
+.node.picked rect{stroke-width:4}
+.node.lit rect{fill:var(--hot-soft)}
+.o-apx rect{stroke:var(--apx)}.o-you rect{stroke:var(--you)}.o-sch rect{stroke:var(--sch)}.o-ords rect{stroke:var(--ords);stroke-dasharray:5 4}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.84rem;margin:8px 0 0}
+.legend span::before{content:"";display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;border:2px solid currentColor;vertical-align:-1px}
+.lg-apx{color:var(--apx)}.lg-you{color:var(--you)}.lg-sch{color:var(--sch)}.lg-ords{color:var(--ords)}
+.legend b{color:var(--fg);font-weight:600}
+.detail h3{margin:0 0 6px;font-size:1.05rem}
+.detail dl{margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:.9rem}
+.detail dt{color:var(--muted)}
+.detail dd{margin:0}
+
+/* player */
+.clock{font:700 1.5rem var(--mono);letter-spacing:.02em}
+.panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:900px){.panes{grid-template-columns:minmax(0,1fr)}}
+.pane{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;min-height:130px}
+.pane h4{margin:0 0 6px;font:600 .74rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pane ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:12px/1.45 var(--mono)}
+.pane li{padding:3px 6px;border-radius:5px;background:var(--chip);overflow-wrap:anywhere}
+.pane li.new{background:var(--hot-soft)}
+.pane li.gone{text-decoration:line-through;color:var(--muted)}
+.pane .empty{color:var(--muted);font:italic 12px var(--sans)}
+.say{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--a-soft);min-height:48px}
+ol.steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:26px 104px minmax(0,1fr);gap:10px;padding:6px 8px;border-radius:8px;color:var(--muted);border:1px solid transparent;font-size:.9rem}
+ol.steps li::before{content:counter(s);font:600 .78rem/26px var(--mono);text-align:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line)}
+ol.steps li .tm{font:12px/26px var(--mono)}
+ol.steps li span:last-child{padding-top:3px}
+ol.steps li.done{color:var(--fg)}
+ol.steps li.done::before{background:var(--a-soft);border-color:var(--a);color:var(--a)}
+ol.steps li.now{color:var(--fg);background:var(--hot-soft);border-color:var(--hot)}
+ol.steps li.now::before{background:var(--hot);border-color:var(--hot);color:var(--panel)}
+@media (max-width:560px){ol.steps li{grid-template-columns:26px minmax(0,1fr)}ol.steps li .tm{grid-column:2}}
+
+/* schedule */
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:700px){.ctl{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-size:.86rem;margin-bottom:4px}
+select{font:inherit;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);width:100%}
+.tl{margin-top:14px;overflow-x:auto}
+.tl svg{display:block;width:100%;min-width:640px;height:auto}
+.tick{stroke:var(--sch);stroke-width:2}
+.due{fill:var(--you)}
+.ran{fill:var(--ok)}
+.axis{stroke:var(--line);stroke-width:1}
+.tlab{font:11px var(--mono);fill:var(--muted)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.8rem}
+td.mono{font-family:var(--mono);font-size:.82rem}
+.readout{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--chip)}
+
+/* roles */
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.qlist li{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px}
+.qlist li.no{background:var(--bad-soft)}
+.qlist .verdict{font:700 .76rem var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.qlist li.yes .verdict{color:var(--ok)}
+.qlist li.no .verdict{color:var(--bad)}
+.qlist details{margin-top:6px}
+.qlist summary{cursor:pointer;font-size:.85rem;color:var(--a)}
+
+/* compare */
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.cmp{grid-template-columns:minmax(0,1fr)}}
+.cmp .card h3{margin:0 0 6px;font-size:1rem}
+.cmp .card.mine{border-color:var(--you)}
+.cmp .card.apex{border-color:var(--apx)}
+.diff{margin-top:12px}
+.diff tr.hl td{background:var(--hot-soft)}
+
+/* proof */
+ol.proof{margin:0;padding-left:22px;display:grid;gap:8px}
+ol.proof li{padding-left:4px}
+
+/* quiz */
+.q{padding:10px 0;border-top:1px solid var(--line)}
+.q button{display:block;width:100%;text-align:left;font:inherit;margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer}
+.q button.right{background:var(--ok-soft);border-color:var(--ok)}
+.q button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.q .why{margin:6px 0 0;font-size:.9rem}
+footer{color:var(--muted);font-size:.8rem}
+@media (max-width:560px){nav{position:static}header,main,footer,nav>div{padding-left:14px;padding-right:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>How APEX Runs Automations</h1>
+  <p>One job checks every two minutes, then starts a short-lived job for each automation that's due. Followed step by step in a practice lab.</p>
+  <div class="idea"><b>Key idea:</b> your automation never gets its own permanent job. APEX keeps its schedule in APEX's own tables. One APEX job, <code>ORACLE_APEX_AUTOMATIONS</code>, checks them every 2 minutes. For each automation that's due it creates a one-off job, <code>APEX$AUTOMATION_&lt;id&gt;</code>. That job runs your code in your schema and then deletes itself.</div>
+  <div class="banner">Everything here was observed in a local practice lab: Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat. Times are the lab database's clock. Facts are marked <span class="tag tested">tested</span> when seen in the lab and <span class="tag inferred">inferred</span> when they follow from what was seen but weren't tried.</div>
+</header>
+<nav><div>
+  <a href="#map">1. Big picture</a>
+  <a href="#run">2. Watch one run</a>
+  <a href="#sched">3. Try a schedule</a>
+  <a href="#roles">4. Developer vs DBA</a>
+  <a href="#compare">5. Your job vs APEX's job</a>
+  <a href="#proof">6. How it was proven</a>
+  <a href="#quiz">7. Quiz</a>
+  <div class="themes" id="themes" role="group" aria-label="Colour theme"></div>
+</div></nav>
+<main>
+
+<section id="map">
+  <h2>1. The big picture: two separate paths</h2>
+  <p class="lead">The top path is how you set up an automation: your browser, ORDS and the APEX screens. The bottom path is how it runs: the database scheduler, with no browser and no ORDS. Click any box.</p>
+  <div class="analogy"><b>Analogy:</b> a hotel wake-up service. You tell the front desk (App Builder through ORDS) to wake you at 7. The desk writes it in a book (APEX's automation table). A night porter (<code>ORACLE_APEX_AUTOMATIONS</code>) walks the corridor every 2 minutes with the book. When a wake-up is due, he sends a bellboy (<code>APEX$AUTOMATION_&lt;id&gt;</code>) who knocks on your door (runs your code) and then goes home. The front desk isn't involved in the knock.</div>
+  <div class="mapgrid">
+    <div class="card map">
+      <svg id="mapSvg" viewBox="0 0 1000 370" role="group" aria-label="Map of how an APEX automation is set up and how it runs"></svg>
+      <div class="legend">
+        <span class="lg-ords"><b>ORDS / Tomcat</b> (web only)</span>
+        <span class="lg-apx"><b>Owned by APEX</b> (APEX_240100)</span>
+        <span class="lg-sch"><b>Database scheduler</b></span>
+        <span class="lg-you"><b>Your schema</b> (LAB_DATA)</span>
+      </div>
+    </div>
+    <div class="card detail" id="mapDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="run">
+  <h2>2. Watch one run</h2>
+  <p class="lead">These are the real timings from the lab's first scheduled run of the test automation, "Automation Run Logger", set to <code>FREQ=MINUTELY;INTERVAL=2</code>. Step through it and watch three views change: the scheduler's job list (only a DBA can see it), APEX's automation log, and the table the automation writes to.</p>
+  <div class="card">
+    <div class="row">
+      <span class="clock" id="clk">00:02:27</span>
+      <button class="btn ghost" id="pPrev">◀ Back</button>
+      <button class="btn" id="pNext">Next step ▶</button>
+      <button class="btn ghost" id="pPlay">Play</button>
+      <button class="btn ghost" id="pReset">Reset</button>
+    </div>
+    <div class="say" id="pSay" aria-live="polite"></div>
+    <div class="panes">
+      <div class="pane"><h4>DBA_SCHEDULER_JOBS (DBA only)</h4><ul id="vJobs"></ul></div>
+      <div class="pane"><h4>APEX_AUTOMATION_LOG</h4><ul id="vLog"></ul></div>
+      <div class="pane"><h4>Your table AUTOMATION_RUN_LOG</h4><ul id="vTab"></ul></div>
+    </div>
+    <ol class="steps" id="pSteps"></ol>
+  </div>
+</section>
+
+<section id="sched">
+  <h2>3. Try a schedule: when does it really run?</h2>
+  <p class="lead">Your automation's interval only says when a run is <em>due</em>. It actually starts at the dispatcher's next check, every 2 minutes at 5 seconds past. Pick an interval and see the gap. The green dots are calculated on this page from the rule below.</p>
+  <div class="card">
+    <div class="ctl">
+      <div><label for="sInt">Your automation's schedule</label>
+        <select id="sInt">
+          <option value="1">FREQ=MINUTELY;INTERVAL=1 (every minute)</option>
+          <option value="2" selected>FREQ=MINUTELY;INTERVAL=2 (every 2 minutes)</option>
+          <option value="3">FREQ=MINUTELY;INTERVAL=3 (every 3 minutes)</option>
+          <option value="5">FREQ=MINUTELY;INTERVAL=5 (every 5 minutes)</option>
+          <option value="10">FREQ=MINUTELY;INTERVAL=10 (every 10 minutes)</option>
+        </select></div>
+      <div><label for="sOn">Switched on at</label>
+        <select id="sOn">
+          <option value="147" selected>00:02:27 (as in the lab)</option>
+          <option value="0">00:00:00</option>
+          <option value="64">00:01:04</option>
+          <option value="190">00:03:10</option>
+        </select></div>
+    </div>
+    <div class="tl"><svg id="tlSvg" viewBox="0 0 900 150" role="img" aria-label="Timeline of due times and actual runs over 20 minutes"></svg></div>
+    <div class="legend"><span class="lg-sch"><b>Dispatcher check</b> (every 2 min at :05)</span><span class="lg-you"><b>Due</b></span><span style="color:var(--ok)"><b>Actually ran</b></span></div>
+    <div class="readout" id="sOut" aria-live="polite"></div>
+    <details style="margin-top:10px"><summary>The rule used, and what's tested</summary>
+      <p class="small">The rule: the next due time is your interval added to the minute of switching on, or of the last run. A run starts at the first dispatcher check at or after the due time. For the 2-minute schedule this matches every time APEX recorded in the lab <span class="tag tested">tested</span>: switched on at 00:02:27 → due 00:04:00; ran at 00:05:05 → next due 00:07:00 (not 00:06:00); switched on again at 00:33:19 → due 00:35:00. The other intervals use the same rule <span class="tag inferred">inferred</span>. That's why a 5-minute schedule comes out nearer 6 minutes apart here. The dispatcher's timing comes from its own job, <code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code>, and in this lab it checked at odd minutes.</p>
+    </details>
+    <div class="wrap" style="margin-top:10px"><table id="sTable"></table></div>
+  </div>
+</section>
+
+<section id="roles">
+  <h2>4. What a developer can see, and what only a DBA can</h2>
+  <p class="lead">"Developer" here means the app's own schema, <code>LAB_DATA</code>, with ordinary privileges only (CREATE SESSION, TABLE, PROCEDURE and JOB) and no DBA role. "DBA" means <code>SYSTEM</code>. Switch roles to see which questions you can answer. The results shown are the lab's real output, shortened.</p>
+  <div class="chips" role="group" aria-label="Who is asking">
+    <button class="chip" data-role="dev" aria-pressed="true">I'm a developer (LAB_DATA)</button>
+    <button class="chip" data-role="dba" aria-pressed="false">I'm a DBA (SYSTEM)</button>
+  </div>
+  <p class="small" id="roleSum" aria-live="polite"></p>
+  <ul class="qlist" id="qList"></ul>
+  <div class="analogy" style="margin-top:14px"><b>Tip for developers:</b> you can't see the 2-minute job, but you can see its rhythm. In <code>APEX_AUTOMATION_LOG</code> every run of the lab's automation started at 5 seconds past an odd minute: 00:05:05, 00:07:05, 00:09:05. That is the dispatcher's <code>BYSECOND=5</code>.</div>
+</section>
+
+<section id="compare">
+  <h2>5. Your own job vs APEX's job</h2>
+  <p class="lead">Both are ordinary <code>DBMS_SCHEDULER</code> jobs. The lab ran an ordinary job, <code>ORACLE_APEX_TEST</code>, doing the same work every 2 minutes alongside the automation. Pick a row to see why it differs.</p>
+  <div class="cmp">
+    <div class="card mine"><h3>Your own job</h3><pre>begin
+  dbms_scheduler.create_job(
+    job_name        =&gt; 'ORACLE_APEX_TEST',
+    job_type        =&gt; 'PLSQL_BLOCK',
+    job_action      =&gt; '... insert a row ...',
+    repeat_interval =&gt; 'FREQ=MINUTELY;INTERVAL=2',
+    enabled         =&gt; true);
+end;</pre></div>
+    <div class="card apex"><h3>APEX's job, caught live</h3><pre>owner       : APEX_240100
+job_name    : APEX$AUTOMATION_4999000000000001
+job_creator : SYS
+job_type    : STORED_PROCEDURE
+job_action  : WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION
+repeat      : (none: one-off)
+auto_drop   : TRUE
+arguments   : 4999000000000001, Y, Y, 100,
+              &lt;workspace id&gt;, (null)</pre></div>
+  </div>
+  <div class="card diff">
+    <div class="wrap"><table id="cmpTable"></table></div>
+    <div class="readout" id="cmpWhy" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="proof">
+  <h2>6. How it was proven</h2>
+  <p class="lead">APEX's package body is wrapped (hidden), so nothing here is taken from the code's internals. Every claim comes from the data dictionary or from watching a run. Each step that changed the lab was approved first, and everything was cleaned up afterwards.</p>
+  <div class="card">
+    <ol class="proof" id="proofList"></ol>
+    <details style="margin-top:12px"><summary>The query that catches the one-off job (run as a DBA)</summary>
+      <p class="small">The job exists for well under a second, so a normal query almost never sees it. This block polls inside the database every 20 ms and prints the job the moment it appears. Start it just before an automation is due.</p>
+<pre id="catchSql">set serveroutput on size unlimited
+declare
+  found boolean := false;
+begin
+  for i in 1..8000 loop
+    for j in (select * from dba_scheduler_jobs
+              where job_name like 'APEX$AUTOMATION%') loop
+      dbms_output.put_line('owner      : '||j.owner);
+      dbms_output.put_line('job_name   : '||j.job_name);
+      dbms_output.put_line('job_action : '||j.job_action);
+      dbms_output.put_line('auto_drop  : '||j.auto_drop);
+      for a in (select argument_position, value
+                from dba_scheduler_job_args
+                where owner = j.owner and job_name = j.job_name
+                order by argument_position) loop
+        dbms_output.put_line('argument '||a.argument_position||': '||nvl(a.value,'(null)'));
+      end loop;
+      found := true;
+    end loop;
+    exit when found;
+    dbms_session.sleep(0.02);
+  end loop;
+end;
+/</pre>
+      <button class="btn ghost" id="copyCatch" style="margin-top:8px">Copy</button> <span class="small" id="copyMsg" aria-live="polite"></span>
+    </details>
+  </div>
+</section>
+
+<section id="quiz">
+  <h2>7. Quiz</h2>
+  <p class="lead" id="score"></p>
+  <div class="card" id="quizBox"></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="quizReset">Reset quiz</button></div>
+</section>
+
+</main>
+<footer>One file, no network calls. Job names, times, counts and outputs come from a local practice lab (Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat) on 2026-12-31. The schedule timeline in section 3 is calculated on the page. Lab names such as LAB_DATA and "Automation Run Logger" are the lab's own.</footer>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- 1. map ---------- */
+const NODES = [
+  {id:'browser', x:20, y:46, w:210, t:'Your browser', s:'App Builder', o:'ords',
+   what:'Where you create the automation and set its schedule, for example FREQ=MINUTELY;INTERVAL=2.', own:'You', see:'You', ev:'tested'},
+  {id:'ords', x:270, y:46, w:210, t:'ORDS in Tomcat', s:'web gateway', o:'ords',
+   what:'Serves the APEX screens over HTTP. It is on the setup path only. When a scheduled automation runs, ORDS is not involved.', own:'ORDS_PUBLIC_USER (its pool login)', see:'Anyone who can reach the web server', ev:'inferred', evNote:'Nothing in the run path uses ORDS. Stopping ORDS during a run was not tried.'},
+  {id:'engine', x:520, y:46, w:210, t:'APEX engine', s:'APEX_240100', o:'apx',
+   what:'Saves your automation and works out its next run time. Enabling a scheduled automation creates no scheduler job: it only stores the interval and the next run.', own:'APEX_240100', see:'Developers, through App Builder', ev:'tested'},
+  {id:'table', x:770, y:46, w:210, t:'Automation settings', s:'interval, next run', o:'apx',
+   what:'APEX keeps each automation\'s interval, status, last run and next run in its own tables. Developers read them through the view APEX_APPL_AUTOMATIONS.', own:'APEX_240100', see:'Developers (APEX_APPL_AUTOMATIONS) and DBAs', ev:'tested'},
+  {id:'sched', x:20, y:250, w:210, t:'DB scheduler', s:'DBMS_SCHEDULER', o:'sch',
+   what:'The database\'s own job runner. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database.', own:'SYS', see:'DBAs', ev:'tested'},
+  {id:'disp', x:270, y:250, w:210, t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
+   what:'The one permanent job for all automations, created by the APEX installer. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS, which reads which automations are due. In the lab each check took about 0.014 s, with 0 failures in over 2,000 runs.', own:'APEX_240100 (created by SYS)', see:'DBAs only. ALL_SCHEDULER_JOBS shows a developer 0 APEX jobs.', ev:'tested'},
+  {id:'oneoff', x:520, y:250, w:210, t:'APEX$AUTOMATION_<id>', s:'one-off, auto-drop', o:'apx',
+   what:'Created fresh for each due run, named after the automation\'s ID. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION(id, \'Y\', \'Y\', app, workspace, null), runs once and deletes itself (auto_drop = TRUE).', own:'APEX_240100 (created by SYS)', see:'DBAs only, and only for well under a second', ev:'tested'},
+  {id:'code', x:770, y:250, w:210, t:'Your automation code', s:'schema LAB_DATA', o:'you',
+   what:'APEX sets up your app (100) and switches to your app\'s schema before running your actions. In the lab the code saw current schema LAB_DATA, app 100, APEX user "nobody". The session user showed SYS. APEX then writes the run to APEX_AUTOMATION_LOG.', own:'Your schema (the app\'s parsing schema)', see:'Developers, through APEX_AUTOMATION_LOG and your own tables', ev:'tested'}
+];
+const EDGES = [['browser','ords'],['ords','engine'],['engine','table'],['sched','disp'],['disp','oneoff'],['oneoff','code']];
+let picked = 'disp';
+function nodeMid(n){ return {x:n.x+n.w/2, y:n.y+32}; }
+function drawMap(lit){
+  lit = lit || [];
+  const N = Object.fromEntries(NODES.map(n => [n.id, n]));
+  let h = '<text class="lane" x="20" y="30">Setting it up (through the web)</text><text class="lane" x="20" y="234">Running it (inside the database, no web)</text>';
+  EDGES.forEach(([a,b]) => { const A=N[a], B=N[b]; h += `<path class="edge" d="M${A.x+A.w} ${A.y+32} L${B.x} ${B.y+32}"/>`; });
+  const T=N.table, D=N.disp;
+  h += `<path class="edge${lit.includes('disp')?' hot':''}" d="M${T.x+T.w/2} ${T.y+64} L${T.x+T.w/2} 170 L${D.x+D.w/2} 170 L${D.x+D.w/2} ${D.y}"/>`;
+  h += `<text class="note" x="${(T.x+D.x+T.w)/2-40}" y="162">reads what's due</text>`;
+  h += `<text class="note" x="270" y="345">ORDS is not on the running path: nothing here goes through the web</text>`;
+  NODES.forEach(n => {
+    h += `<g class="node o-${n.o}${n.id===picked?' picked':''}${lit.includes(n.id)?' lit':''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}">
+      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="64" rx="10"/>
+      <text class="t" x="${n.x+12}" y="${n.y+26}">${esc(n.t)}</text>
+      <text class="s" x="${n.x+12}" y="${n.y+46}">${esc(n.s)}</text></g>`;
+  });
+  $('#mapSvg').innerHTML = h;
+}
+function showNode(id){
+  picked = id; drawMap(); const n = NODES.find(x => x.id === id);
+  $('#mapDetail').innerHTML = `<h3>${esc(n.t)}</h3><p>${esc(n.what)}</p>
+    <dl><dt>Owned by</dt><dd>${esc(n.own)}</dd><dt>Who can see it</dt><dd>${esc(n.see)}</dd>
+    <dt>Evidence</dt><dd><span class="tag ${n.ev}">${n.ev}</span>${n.evNote ? ' ' + esc(n.evNote) : ''}</dd></dl>`;
+}
+$('#mapSvg').addEventListener('click', e => { const g = e.target.closest('.node'); if (g) showNode(g.dataset.id); });
+$('#mapSvg').addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showNode(g.dataset.id); } });
+showNode('disp');
+
+/* ---------- 2. player ---------- */
+const DISP = 'APEX_240100.ORACLE_APEX_AUTOMATIONS  SCHEDULED';
+const RUNS = [
+  {t:'00:02:27', say:'Switched on with APEX_AUTOMATION.ENABLE. APEX stored the next run, 00:04:00. No new scheduler job was created: the only automations job is still the dispatcher.', jobs:[[DISP]], log:[], tab:[]},
+  {t:'00:03:05', say:'The dispatcher wakes up and checks APEX\'s settings. The automation is due at 00:04:00, not yet, so it does nothing. The check takes a few milliseconds.', jobs:[[DISP.replace('SCHEDULED','RUNNING'),'new']], log:[], tab:[], lit:['sched','disp']},
+  {t:'00:04:00', say:'The automation is now due, but nothing happens yet. Nothing is watching the clock for it. It waits for the dispatcher\'s next check.', jobs:[[DISP]], log:[], tab:[], lit:['table']},
+  {t:'00:05:05.061', say:'The dispatcher runs again, reads the settings and finds the automation due.', jobs:[[DISP.replace('SCHEDULED','RUNNING'),'new']], log:[], tab:[], lit:['sched','disp']},
+  {t:'00:05:05.1', say:'It creates a one-off job named after the automation\'s ID: created disabled, six arguments set, then enabled. It has no repeat schedule and auto_drop = TRUE.', jobs:[[DISP.replace('SCHEDULED','RUNNING')],['APEX_240100.APEX$AUTOMATION_4999000000000001  one-off','new']], log:[], tab:[], lit:['disp','oneoff']},
+  {t:'00:05:05.383', say:'The scheduler starts the one-off job as a background session. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION(4999000000000001, \'Y\', \'Y\', 100, <workspace id>, null).', jobs:[[DISP],['APEX_240100.APEX$AUTOMATION_4999000000000001  RUNNING','new']], log:[], tab:[], lit:['sched','oneoff']},
+  {t:'00:05:05.497', say:'APEX sets up app 100, switches to the app\'s schema, LAB_DATA, and starts a log row.', jobs:[[DISP],['APEX_240100.APEX$AUTOMATION_4999000000000001  RUNNING']], log:[['Automation Run Logger  is_job=Yes  started 00:05:05.497','new']], tab:[], lit:['oneoff','code']},
+  {t:'00:05:05.566', say:'Your action\'s PL/SQL runs and inserts its row. It records schema LAB_DATA, app 100 and APEX user "nobody". It can\'t see its own job name, because that job belongs to APEX_240100.', jobs:[[DISP],['APEX_240100.APEX$AUTOMATION_4999000000000001  RUNNING']], log:[['Automation Run Logger  is_job=Yes  started 00:05:05.497']], tab:[['AUTOMATION  00:05:05.566  LAB_DATA  app 100  nobody','new']], lit:['code']},
+  {t:'00:05:05.569', say:'APEX marks the log row SUCCESS and works out the next due time, 00:07:00.', jobs:[[DISP],['APEX_240100.APEX$AUTOMATION_4999000000000001  RUNNING']], log:[['Automation Run Logger  is_job=Yes  SUCCESS 00:05:05.569','new']], tab:[['AUTOMATION  00:05:05.566  LAB_DATA  app 100  nobody']], lit:['code','table']},
+  {t:'00:05:06', say:'The one-off job finishes and deletes itself. Only one line in the scheduler\'s run history remains. At 00:07:05 the whole cycle repeats with a new one-off job of the same name.', jobs:[[DISP],['APEX_240100.APEX$AUTOMATION_4999000000000001  dropped','gone']], log:[['Automation Run Logger  is_job=Yes  SUCCESS 00:05:05.569']], tab:[['AUTOMATION  00:05:05.566  LAB_DATA  app 100  nobody']], lit:['sched']}
+];
+let step = 0, timer = null;
+const paneHtml = rows => rows.length ? rows.map(([txt, cls]) => `<li class="${cls||''}">${esc(txt)}</li>`).join('') : '<li class="empty">(no rows)</li>';
+function showStep(){
+  const s = RUNS[step];
+  $('#clk').textContent = s.t; $('#pSay').textContent = s.say;
+  $('#vJobs').innerHTML = paneHtml(s.jobs); $('#vLog').innerHTML = paneHtml(s.log); $('#vTab').innerHTML = paneHtml(s.tab);
+  document.querySelectorAll('#pSteps li').forEach((li, i) => li.className = i < step ? 'done' : i === step ? 'now' : '');
+  $('#pPrev').disabled = step === 0; $('#pNext').disabled = step === RUNS.length - 1;
+}
+$('#pSteps').innerHTML = RUNS.map(s => `<li><span class="tm">${esc(s.t)}</span><span>${esc(s.say.split('. ')[0].replace(/\.$/,''))}.</span></li>`).join('');
+$('#pNext').onclick = () => { if (step < RUNS.length - 1) { step++; showStep(); } };
+$('#pPrev').onclick = () => { if (step > 0) { step--; showStep(); } };
+$('#pReset').onclick = () => { stopPlay(); step = 0; showStep(); };
+function stopPlay(){ if (timer) { clearInterval(timer); timer = null; $('#pPlay').textContent = 'Play'; } }
+$('#pPlay').onclick = () => {
+  if (timer) { stopPlay(); return; }
+  if (step === RUNS.length - 1) step = 0;
+  $('#pPlay').textContent = 'Pause'; showStep();
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 4000 : 2600;
+  timer = setInterval(() => { if (step >= RUNS.length - 1) { stopPlay(); return; } step++; showStep(); }, ms);
+};
+showStep();
+
+/* ---------- 3. schedule ---------- */
+const SPAN = 20 * 60; // 20 minutes, in seconds
+const fmt = s => { const m = Math.floor(s / 60), x = Math.round(s % 60); return `00:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`; };
+function ticks(){ const t = []; for (let m = 1; m * 60 + 5 <= SPAN; m += 2) t.push(m * 60 + 5); return t; } // odd minutes at :05, as in the lab
+function simulate(iv, on){
+  const step = iv * 60, T = ticks(), runs = [];
+  const nextDue = ref => Math.floor(ref / 60) * 60 + step; // interval added to the minute of the last run (or of switching on)
+  let due = nextDue(on);
+  while (due <= SPAN) {
+    const run = T.find(t => t >= due);
+    if (run === undefined) { runs.push({due, run:null}); break; }
+    runs.push({due, run});
+    due = nextDue(run);
+  }
+  return {T, runs};
+}
+function drawSched(){
+  const iv = +$('#sInt').value, on = +$('#sOn').value, step = iv * 60, {T, runs} = simulate(iv, on);
+  const W = 900, L = 30, R = 870, x = s => L + (R - L) * s / SPAN;
+  let h = `<line class="axis" x1="${L}" y1="110" x2="${R}" y2="110"/>`;
+  for (let m = 0; m <= 20; m += 2) h += `<line class="axis" x1="${x(m*60)}" y1="106" x2="${x(m*60)}" y2="114"/><text class="tlab" x="${x(m*60)-14}" y="130">00:${String(m).padStart(2,'0')}</text>`;
+  T.forEach(t => h += `<line class="tick" x1="${x(t)}" y1="20" x2="${x(t)}" y2="100"><title>Dispatcher check ${fmt(t)}</title></line>`);
+  h += `<path d="M${x(on)} 100 l-6 10 h12 z" fill="var(--muted)"><title>Switched on ${fmt(on)}</title></path><text class="tlab" x="${x(on)+8}" y="146">on</text>`;
+  runs.forEach(r => {
+    h += `<circle class="due" cx="${x(r.due)}" cy="45" r="6"><title>Due ${fmt(r.due)}</title></circle>`;
+    if (r.run !== null) h += `<circle class="ran" cx="${x(r.run)}" cy="75" r="6"><title>Ran ${fmt(r.run)}</title></circle><line x1="${x(r.due)}" y1="51" x2="${x(r.run)}" y2="69" stroke="var(--muted)" stroke-width="1"/>`;
+  });
+  h += `<text class="tlab" x="${L}" y="14">due (top) → ran (bottom)</text>`;
+  $('#tlSvg').innerHTML = h;
+  const done = runs.filter(r => r.run !== null);
+  const waits = done.map(r => r.run - r.due);
+  const gaps = done.slice(1).map((r, i) => r.run - done[i].run);
+  const avgGap = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+  const lo = Math.min(...waits), hi = Math.max(...waits);
+  let msg;
+  if (!done.length) msg = 'No run in the first 20 minutes.';
+  else if (done.length === 1) msg = `In 20 minutes: 1 run. It started ${lo} seconds after it was due. Try an earlier "switched on" time or a shorter interval to see more.`;
+  else msg = `In 20 minutes: ${done.length} runs. Each run started ${lo === hi ? lo : lo + '–' + hi} seconds after it was due. Runs were about ${Math.round(avgGap / 60 * 10) / 10} minutes apart`
+    + (iv === 1 ? ' — asking for every minute still gives a run only every 2 minutes, because that is how often the dispatcher checks.' : (avgGap > step + 30 ? ` — longer than the ${iv} minutes asked for, because each wait pushes the next due time later.` : '.'));
+  $('#sOut').textContent = msg;
+  $('#sTable').innerHTML = '<thead><tr><th>Run</th><th>Due</th><th>Actually ran</th><th>Waited</th></tr></thead><tbody>' +
+    runs.map((r, i) => `<tr><td>${i + 1}</td><td class="mono">${fmt(r.due)}</td><td class="mono">${r.run === null ? 'after 00:20:00' : fmt(r.run)}</td><td class="mono">${r.run === null ? '—' : (r.run - r.due) + ' s'}</td></tr>`).join('') + '</tbody>';
+}
+$('#sInt').addEventListener('change', drawSched); $('#sOn').addEventListener('change', drawSched); drawSched();
+
+/* ---------- 4. roles ---------- */
+const QS = [
+  {q:'What schedule does my automation have, and when is it next due?', sql:"select name, polling_interval, polling_status_code,\n       polling_last_run_timestamp, polling_next_run_timestamp\nfrom   apex_appl_automations\nwhere  application_id = 100;",
+   dev:['yes','Automation Run Logger  FREQ=MINUTELY;INTERVAL=2  ACTIVE  last 00:13:05  next 00:15:00'], dba:['yes','Same rows. A DBA can also query it as APEX_240100.APEX_APPL_AUTOMATIONS.']},
+  {q:'Did each run succeed, and did the scheduler start it?', sql:"select automation_name, is_job, status_code, start_timestamp\nfrom   apex_automation_log\nwhere  application_id = 100\norder  by start_timestamp desc;",
+   dev:['yes','Automation Run Logger  Yes  SUCCESS  00:15:05\nAutomation Run Logger  Yes  SUCCESS  00:13:05\n(is_job = Yes means a scheduler job ran it)'], dba:['yes','Same rows.']},
+  {q:'How often does APEX check for due automations?', sql:"select repeat_interval, enabled, state\nfrom   dba_scheduler_jobs\nwhere  owner = 'APEX_240100'\nand    job_name = 'ORACLE_APEX_AUTOMATIONS';",
+   dev:['no','ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist\n(Try ALL_SCHEDULER_JOBS instead: it returns 0 APEX jobs.)'], dba:['yes','FREQ=MINUTELY;INTERVAL=2;BYSECOND=5  TRUE  SCHEDULED']},
+  {q:'Can I see APEX\'s own jobs at all?', sql:"select count(*) apex_jobs_visible\nfrom   all_scheduler_jobs\nwhere  owner = 'APEX_240100';",
+   dev:['no','APEX_JOBS_VISIBLE\n-----------------\n                0'], dba:['yes','18 jobs, for example ORACLE_APEX_AUTOMATIONS, ORACLE_APEX_MAIL_QUEUE, ORACLE_APEX_REST_SOURCE_SYNC, ORACLE_APEX_PURGE_SESSIONS.']},
+  {q:'Which scheduler job ran my automation, and with what arguments?', sql:"select owner, job_name, operation, status\nfrom   dba_scheduler_job_log\nwhere  job_name like 'APEX$AUTOMATION%';",
+   dev:['no','ORA-00942 again. A developer never sees APEX$AUTOMATION_<id>.'], dba:['yes','APEX_240100  APEX$AUTOMATION_4999000000000001  RUN  SUCCEEDED\nArguments (caught live): 4999000000000001, Y, Y, 100, <workspace id>, (null)']},
+  {q:'What are my own scheduler jobs doing?', sql:"select job_name, job_type, repeat_interval, enabled, state\nfrom   user_scheduler_jobs;",
+   dev:['yes','ORACLE_APEX_TEST  PLSQL_BLOCK  FREQ=MINUTELY;INTERVAL=2  TRUE  SCHEDULED'], dba:['yes','Same, from DBA_SCHEDULER_JOBS where owner = \'LAB_DATA\'.']}
+];
+let role = 'dev';
+function drawRoles(){
+  document.querySelectorAll('[data-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
+  const n = QS.filter(q => q[role][0] === 'yes').length;
+  $('#roleSum').textContent = `As ${role === 'dev' ? 'a developer' : 'a DBA'} you can answer ${n} of ${QS.length} questions.`;
+  $('#qList').innerHTML = QS.map(q => { const [v, out] = q[role]; return `<li class="${v}"><span class="verdict">${v === 'yes' ? '✓ can see' : '✗ can\'t see'}</span> — ${esc(q.q)}
+    <details><summary>Query and lab result</summary><pre>${esc(q.sql)}</pre><pre>${esc(out)}</pre></details></li>`; }).join('');
+}
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; drawRoles(); });
+drawRoles();
+
+/* ---------- 5. compare ---------- */
+const CMP = [
+  ['Owner / created by', 'LAB_DATA / LAB_DATA', 'APEX_240100 / SYS', 'APEX\'s jobs belong to the APEX schema, whoever the automation belongs to. That\'s why a developer can\'t see them.'],
+  ['Lifetime', 'Permanent; repeats itself', 'New job per run; auto_drop = TRUE', 'APEX creates the job only when a run is due, and it deletes itself afterwards. Between runs there is nothing to see.'],
+  ['Who decides when it runs', 'The scheduler, from repeat_interval', 'APEX, from its own "next run"; the dispatcher checks every 2 min', 'So an automation starts up to about 2 minutes after it is due. Your own job starts on the second it is scheduled.'],
+  ['What it calls', 'Your PL/SQL block', 'WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION with 6 arguments', 'The arguments are the automation ID, "is a job" = Y, "is scheduled" = Y, the app, the workspace and a debug level. They match the readable package spec.'],
+  ['What your code sees', 'Session user LAB_DATA; no APEX context', 'Schema LAB_DATA; app 100; APEX user "nobody"; session user showed SYS', 'APEX switches to your app\'s parsing schema before running your actions, so your tables work without a prefix. v(\'APP_ID\') is set, and there is no signed-in APEX user.'],
+  ['Logging', 'Scheduler run history', 'Scheduler run history + APEX_AUTOMATION_LOG', 'The APEX log is the one a developer can read.'],
+  ['Needs CREATE JOB?', 'Yes, to create it', 'Yes. APEX refuses to activate a scheduled automation without it (ORA-01031)', 'This surprised people in the lab. The job that runs belongs to APEX_240100, yet APEX still checks that the app\'s schema has CREATE JOB when you switch the schedule on.']
+];
+let cmpPick = 2;
+function drawCmp(){
+  $('#cmpTable').innerHTML = '<thead><tr><th></th><th>Your own job</th><th>APEX\'s job</th></tr></thead><tbody>' +
+    CMP.map((r, i) => `<tr class="${i === cmpPick ? 'hl' : ''}"><td><button class="chip" data-c="${i}" aria-pressed="${i === cmpPick}">${esc(r[0])}</button></td><td class="mono">${esc(r[1])}</td><td class="mono">${esc(r[2])}</td></tr>`).join('') + '</tbody>';
+  $('#cmpWhy').textContent = CMP[cmpPick][3];
+}
+$('#cmpTable').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cmpPick = +b.dataset.c; drawCmp(); } });
+drawCmp();
+
+/* ---------- 6. proof ---------- */
+const PROOF = [
+  'Listed every scheduler job owned by APEX_240100 as a DBA: 18 jobs from the installer, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS calls EXECUTE_DUE_AUTOMATIONS every 2 minutes at :05.',
+  'Read the readable part of the APEX package WWV_FLOW_AUTOMATION. Its spec names get_job_name (a job per automation) and execute_automation(p_is_job, p_is_scheduled, …).',
+  'Gave the app\'s schema CREATE JOB, created a small table, imported a scheduled test automation and switched it on. No job appeared: only the next run time was stored.',
+  'Watched the scheduler log. Every 2 minutes the dispatcher ran, then APEX$AUTOMATION_<id> about 0.1 s later.',
+  'Caught the one-off job live with a 20 ms polling block: owner APEX_240100, creator SYS, one-off, auto_drop TRUE, and 6 arguments matching the spec.',
+  'Ran an ordinary job doing the same insert every 2 minutes, and compared what each one\'s code saw.',
+  'Signed in as the developer schema and tried the same questions. The APEX views work; the scheduler\'s APEX jobs are invisible (0 rows, or ORA-00942).',
+  'Cleaned up: dropped the job and table, deleted the automation in App Builder (there\'s no API for that in APEX 24.1) and took CREATE JOB away again.'
+];
+$('#proofList').innerHTML = PROOF.map(p => `<li>${esc(p)} <span class="tag tested">tested</span></li>`).join('');
+$('#copyCatch').onclick = () => {
+  const txt = $('#catchSql').textContent;
+  const done = ok => $('#copyMsg').textContent = ok ? 'Copied.' : 'Select the text and copy it.';
+  try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+};
+
+/* ---------- 7. quiz ---------- */
+const QUIZ = [
+  {q:'You create three scheduled automations. How many permanent scheduler jobs does APEX add?', o:['Three, one per automation','One per app','None: the existing ORACLE_APEX_AUTOMATIONS job handles all of them'], a:2, w:'Enabling a scheduled automation stores its schedule in APEX\'s tables; it creates no job. The one dispatcher job, created at install time, handles every automation.'},
+  {q:'Your automation is due at 10:04:00. When does it start?', o:['Exactly 10:04:00','At the dispatcher\'s next check, for example 10:05:05','Only when someone opens App Builder'], a:1, w:'Nothing watches the clock for your automation. The dispatcher checks every 2 minutes at 5 seconds past, and starts what is due at that moment.'},
+  {q:'Who owns the APEX$AUTOMATION_<id> job?', o:['Your app\'s schema','APEX_240100','ORDS_PUBLIC_USER'], a:1, w:'It belongs to the APEX schema and was created by SYS. That\'s why your schema can\'t see it, even though your code runs inside it.'},
+  {q:'What happens to APEX$AUTOMATION_<id> after the run?', o:['It stays, waiting for the next run','It is disabled','It deletes itself (auto_drop = TRUE); the next run creates a new one'], a:2, w:'It is a one-off job. Only its line in the scheduler\'s run history remains.'},
+  {q:'As a developer without DBA rights, how can you see your automation\'s interval and next run?', o:['DBA_SCHEDULER_JOBS','APEX_APPL_AUTOMATIONS, or App Builder','You can\'t'], a:1, w:'APEX_APPL_AUTOMATIONS shows POLLING_INTERVAL, POLLING_LAST_RUN_TIMESTAMP and POLLING_NEXT_RUN_TIMESTAMP. DBA_SCHEDULER_JOBS gives a developer ORA-00942.'},
+  {q:'Is ORDS needed for a scheduled automation to run?', o:['Yes, every run goes through ORDS','No. The database scheduler starts it inside the database','Only for the first run'], a:1, w:'ORDS serves the APEX screens. The run path is scheduler → dispatcher → one-off job → your code, all inside the database. (Stopping ORDS during a run wasn\'t tried in the lab, so this is inferred from that path.)'},
+  {q:'You set an automation to every minute. How often does it run?', o:['Every minute','About every 2 minutes, because the dispatcher only checks that often','Every 10 minutes'], a:1, w:'The dispatcher can\'t start a run between its checks. Section 3\'s model shows every-minute schedules settling at one run per check.'},
+  {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to APEX_240100.'}
+];
+let right = 0, answered = 0;
+function buildQuiz(){
+  right = 0; answered = 0;
+  $('#quizBox').innerHTML = QUIZ.map((q, i) => `<div class="q" data-i="${i}"><b></b>${q.o.map((_, k) => `<button data-k="${k}"></button>`).join('')}<p class="why" hidden></p></div>`).join('');
+  document.querySelectorAll('.q').forEach(d => { const q = QUIZ[+d.dataset.i]; d.querySelector('b').textContent = `${+d.dataset.i + 1}. ${q.q}`; d.querySelectorAll('button').forEach((b, k) => b.textContent = q.o[k]); });
+  $('#score').textContent = `Answer all ${QUIZ.length} questions.`;
+}
+$('#quizBox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.closest('.q'), q = QUIZ[+d.dataset.i], pick = +b.dataset.k, all = d.querySelectorAll('button');
+  all.forEach(x => x.disabled = true); all[q.a].classList.add('right'); if (pick !== q.a) b.classList.add('wrong'); else right++;
+  answered++; const why = d.querySelector('.why'); why.hidden = false; why.textContent = (pick === q.a ? 'Correct. ' : 'Not quite. ') + q.w;
+  $('#score').textContent = answered === QUIZ.length ? `Done: ${right} of ${QUIZ.length} right.` : `${right} of ${answered} right so far.`;
+});
+$('#quizReset').onclick = buildQuiz;
+buildQuiz();
+
+/* ---------- theme: shared with the Learning Lab through localStorage "lab-theme" ---------- */
+window.onThemeChange = () => {};
+(function(){
+  const LIST = [['day', 'Day'], ['twilight', 'Twilight'], ['dark', 'Dark']];
+  const root = document.documentElement, box = document.getElementById('themes');
+  const cur = () => root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'day');
+  function paint(){ const c = cur(); box.innerHTML = LIST.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === c}">${l}</button>`).join('');
+    box.querySelectorAll('button').forEach(b => b.onclick = () => set(b.dataset.k)); }
+  function set(t){ root.dataset.theme = t; try { localStorage.setItem('lab-theme', t); } catch (e) {} paint(); window.onThemeChange(); }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!root.dataset.theme) { paint(); window.onThemeChange(); } });
+  window.addEventListener('storage', e => { if (e.key === 'lab-theme' && e.newValue) { root.dataset.theme = e.newValue; paint(); window.onThemeChange(); } });
+  paint();
+})();
+</script>
+</body>
+</html>

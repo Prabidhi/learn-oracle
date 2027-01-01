@@ -1,5 +1,30 @@
 [
   {
+    "title": "How APEX Runs Automations",
+    "href": "apex/apex-automations-how-they-run.html",
+    "section": "Oracle",
+    "topic": "apex",
+    "art": "apex",
+    "added": "2026-12-31",
+    "desc": "What really happens when an APEX automation runs: one dispatcher job checks every 2 minutes, then a one-off scheduler job runs your code in your schema and deletes itself. See what a developer can see and what only a DBA can.",
+    "points": [
+      "Step through one real run, to the millisecond",
+      "Pick a schedule and see when it really starts",
+      "Switch between developer and DBA views"
+    ],
+    "tags": [
+      "apex",
+      "automation",
+      "dbms_scheduler",
+      "scheduler",
+      "jobs",
+      "oracle_apex_automations",
+      "dba",
+      "developer",
+      "oracle"
+    ]
+  },
+  {
     "title": "Why APEX Can't Connect to an API",
     "href": "apex/apex-cant-connect.html",
     "section": "Oracle",
