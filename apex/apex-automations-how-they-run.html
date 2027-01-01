@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-HkrX9qGH5Gjr5/3dlM2AT520PfSWnAN46CCiTqjQEnM='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-Bi8CEnKDwyRNNI6uyOr0LyhAoKQ+tigHH5l0+I7hIhE='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -186,6 +186,13 @@ ol.proof li{padding-left:4px}
 .scr-err{color:var(--bad);font:12.5px var(--mono);margin:8px 0 0}
 @media (max-width:560px){.scr-form{grid-template-columns:minmax(0,1fr)}.scr-form dt{text-align:left}}
 
+.fkey{margin-top:10px}
+.fkey summary{cursor:pointer}
+.fkey dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:8px 0 0;font-size:.9rem}
+.fkey dt{font:600 .82rem var(--mono)}
+.fkey dd{margin:0}
+@media (max-width:560px){.fkey dl{grid-template-columns:minmax(0,1fr)}}
+
 /* dba briefing */
 .brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
@@ -270,7 +277,7 @@ footer{color:var(--muted);font-size:.8rem}
 
 <section id="fan">
   <h2>2. One job, many automations</h2>
-  <p class="lead"><code>DBMS_SCHEDULER</code> knows about only one automations job: <code>ORACLE_APEX_AUTOMATIONS</code>. That job takes no arguments and belongs to no app. Each time it runs, it reads APEX's list of every automation, in every app and workspace on the database, and starts a one-off job for each one that's due. Add automations, change their schedules, and run the checks.</p>
+  <p class="lead"><code>DBMS_SCHEDULER</code> knows about only one automations job: <code>ORACLE_APEX_AUTOMATIONS</code>. That job takes no arguments and belongs to no app. Each time it runs, it reads APEX's list of every automation, in every app and workspace on the database, and starts a one-off job for each one that's due. Add or delete automations, change their schedules, and run the checks. Click any box to see what it is.</p>
   <div class="analogy"><b>Analogy:</b> one night porter for the whole hotel. He doesn't have a list per floor. He carries one book with every guest's wake-up time, and on each round he sends a separate bellboy to each room that's due.</div>
   <div class="card">
     <div class="row">
@@ -287,6 +294,17 @@ footer{color:var(--muted);font-size:.8rem}
       <span class="lg-you"><b>Your automations</b></span>
       <span style="color:var(--hot)"><b>Due at this check</b></span>
     </div>
+    <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p id="fWhatP" style="margin:0">Click any box in the picture for what it is. The key below covers all of them.</p></div>
+    <details class="fkey" open><summary><b>Key: the four kinds of box and the three kinds of line</b></summary>
+      <dl>
+        <dt><span class="lg-sch">DBMS_SCHEDULER</span></dt><dd>The database's own job runner. It starts one thing on a timer: ORACLE_APEX_AUTOMATIONS, every 2 minutes at :05.</dd>
+        <dt><span class="lg-apx">ORACLE_APEX_AUTOMATIONS</span></dt><dd>The one permanent APEX job. "checks" counts how many times it has run. Each run looks at every automation, in every app and workspace.</dd>
+        <dt><span class="lg-you">Automation 1, 2, 3…</span></dt><dd>Your automations as App Builder stores them: rows in APEX's tables with a schedule, a status and a next due time. They are not scheduler jobs.</dd>
+        <dt><span class="lg-apx">APEX$AUTOMATION_{id_n}</span></dt><dd>Appears only for an automation that's due at this check: a one-off job that runs that automation once, then deletes itself.</dd>
+        <dt>Lines</dt><dd>Grey: the check looks at this automation. <span style="color:var(--hot)">Orange</span>: due at this check, so a job was created. Dashed: the check never starts it (On Demand or Disabled).</dd>
+        <dt>Table below</dt><dd>Change an automation's schedule, switch it on or off, or delete it. None of these touches the scheduler: they only change APEX's rows, which the next check reads.</dd>
+      </dl>
+    </details>
     <div class="wrap" style="margin-top:10px"><table id="fTable"></table></div>
     <div class="say" id="fSay" aria-live="polite"></div>
     <details style="margin-top:10px"><summary>What's tested and what's inferred here</summary>
@@ -1155,32 +1173,47 @@ function fDraw(msg){
   const svg = document.getElementById('fanSvg');
   svg.setAttribute('viewBox', `0 0 980 ${Math.max(H, 150)}`);
   let h = `<text class="lane" x="20" y="22">Inside the database</text>`;
-  h += `<g class="node o-sch"><rect x="20" y="${mid}" width="160" height="56" rx="10"/><text class="t" x="32" y="${mid + 24}">DBMS_SCHEDULER</text><text class="s" x="32" y="${mid + 42}">wakes it every 2 min</text></g>`;
+  h += `<g class="node o-sch" data-k="sch" tabindex="0" role="button" aria-label="What is DBMS_SCHEDULER?"><rect x="20" y="${mid}" width="160" height="56" rx="10"/><text class="t" x="32" y="${mid + 24}">DBMS_SCHEDULER</text><text class="s" x="32" y="${mid + 42}">wakes it every 2 min</text></g>`;
   h += `<path class="edge" d="M180 ${mid + 28} L210 ${mid + 28}"/>`;
-  h += `<g class="node o-apx${fChecks ? ' lit' : ''}"><rect x="210" y="${mid}" width="236" height="56" rx="10"/><text class="t" x="222" y="${mid + 24}">ORACLE_APEX_AUTOMATIONS</text><text class="s" x="222" y="${mid + 42}">checks: ${fChecks}</text></g>`;
+  h += `<g class="node o-apx${fChecks ? ' lit' : ''}" data-k="disp" tabindex="0" role="button" aria-label="What is ORACLE_APEX_AUTOMATIONS?"><rect x="210" y="${mid}" width="236" height="56" rx="10"/><text class="t" x="222" y="${mid + 24}">ORACLE_APEX_AUTOMATIONS</text><text class="s" x="222" y="${mid + 42}">checks: ${fChecks}</text></g>`;
   autos.forEach((a, i) => {
     const y = top + i * rowH, due = fLast.includes(a), idle = !a.on || !schMin(a.sch);
     h += `<path class="edge${due ? ' hot' : ''}" ${idle ? 'stroke-dasharray="4 4"' : ''} d="M446 ${mid + 28} C 476 ${mid + 28}, 466 ${y + 20}, 490 ${y + 20}"/>`;
-    h += `<g class="node o-you${due ? ' lit' : ''}"><rect x="490" y="${y}" width="210" height="40" rx="8"/><text class="t" x="500" y="${y + 17}">Automation ${a.n}</text><text class="s" x="500" y="${y + 32}">${esc(a.app)} · ${esc(SCH.find(s => s[0] === a.sch)[1])}${a.on ? '' : ' · off'}</text></g>`;
+    h += `<g class="node o-you${due ? ' lit' : ''}" data-k="auto" data-n="${a.n}" tabindex="0" role="button" aria-label="What is automation ${a.n}?"><rect x="490" y="${y}" width="210" height="40" rx="8"/><text class="t" x="500" y="${y + 17}">Automation ${a.n}</text><text class="s" x="500" y="${y + 32}">${esc(a.app)} · ${esc(SCH.find(s => s[0] === a.sch)[1])}${a.on ? '' : ' · off'}</text></g>`;
     if (due) {
       h += `<path class="edge hot" d="M700 ${y + 20} L725 ${y + 20}"/>`;
-      h += `<g class="node o-apx lit"><rect x="725" y="${y}" width="245" height="40" rx="8"/><text class="t" x="735" y="${y + 17}">APEX$AUTOMATION_{id_${a.n}}</text><text class="s" x="735" y="${y + 32}">one-off · runs · deletes itself</text></g>`;
+      h += `<g class="node o-apx lit" data-k="job" data-n="${a.n}" tabindex="0" role="button" aria-label="What is APEX$AUTOMATION_{id_${a.n}}?"><rect x="725" y="${y}" width="245" height="40" rx="8"/><text class="t" x="735" y="${y + 17}">APEX$AUTOMATION_{id_${a.n}}</text><text class="s" x="735" y="${y + 32}">one-off · runs · deletes itself</text></g>`;
     }
   });
+  if (!N) h += `<text class="note" x="490" y="${mid + 32}">No automations: each check finds nothing and creates no jobs</text>`;
   svg.innerHTML = h;
   $('#fClock').textContent = fmt(fTime);
-  $('#fTable').innerHTML = '<thead><tr><th>Automation</th><th>App / workspace</th><th>Schedule</th><th>Status</th><th>Next due</th><th>At the last check</th></tr></thead><tbody>' +
+  $('#fTable').innerHTML = '<thead><tr><th>Automation</th><th>App / workspace</th><th>Schedule</th><th>Status</th><th>Next due</th><th>At the last check</th><th>Remove</th></tr></thead><tbody>' +
     autos.map((a, i) => `<tr><td>Automation ${a.n}</td><td>${esc(a.app)} · ${esc(a.ws)}</td>
       <td><select data-f="${i}" aria-label="Schedule of automation ${a.n}">${SCH.map(s => `<option value="${s[0]}"${s[0] === a.sch ? ' selected' : ''}>${s[1]}</option>`).join('')}</select></td>
       <td><button class="chip" data-t="${i}" aria-pressed="${a.on}">${a.on ? 'Active' : 'Disabled'}</button></td>
       <td class="mono">${!schMin(a.sch) ? 'never (run by API)' : !a.on ? '—' : fmt(a.due)}</td>
-      <td>${fLast.includes(a) ? '<b style="color:var(--hot)">due → job created</b>' : fChecks ? 'not due' : '—'}</td></tr>`).join('') + '</tbody>';
+      <td>${fLast.includes(a) ? '<b style="color:var(--hot)">due → job created</b>' : fChecks ? 'not due' : '—'}</td>
+      <td><button class="btn ghost" data-d="${i}" aria-label="Delete automation ${a.n}">Delete</button></td></tr>`).join('') + '</tbody>';
   $('#fSay').textContent = msg;
   $('#fAdd').disabled = autos.length >= 8;
 }
 $('#fTable').addEventListener('change', e => { const s = e.target.closest('[data-f]'); if (!s) return; const a = autos[+s.dataset.f]; a.sch = s.value; a.due = schMin(a.sch) ? fNextDue(fTime, schMin(a.sch)) : null; fDraw(`Automation ${a.n} is now ${SCH.find(x => x[0] === a.sch)[1]}. APEX only updates its row in its own tables. No scheduler job was created or changed.`); });
+$('#fTable').addEventListener('click', e => { const d = e.target.closest('[data-d]'); if (!d) return; const a = autos[+d.dataset.d]; autos.splice(+d.dataset.d, 1); fLast = fLast.filter(x => x !== a); fDraw(`Automation ${a.n} deleted in App Builder. APEX removes its row from its own tables, and the next check simply won't see it. There was no scheduler job of its own to drop. In the lab, a deleted automation's past runs stayed in APEX_AUTOMATION_LOG, with the name column empty.`); });
 $('#fTable').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const a = autos[+b.dataset.t]; a.on = !a.on; if (a.on && schMin(a.sch)) a.due = fNextDue(fTime, schMin(a.sch)); fDraw(`Automation ${a.n} ${a.on ? 'switched on: APEX stored its next due time' : 'disabled: the check will skip it'}. Still no new scheduler job.`); });
-$('#fAdd').onclick = () => { const n = autos.length + 1; const a = {n, app:`{app_${(n % 3) + 1}}`, ws: n % 2 ? 'workspace A' : 'workspace B', sch:'2', on:true}; a.due = fNextDue(fTime, 2); autos.push(a); fDraw(`Added automation ${n}. Notice the scheduler side didn't change: still one ORACLE_APEX_AUTOMATIONS job, whatever the number of automations.`); };
+$('#fAdd').onclick = () => { const n = autos.reduce((m, a) => Math.max(m, a.n), 0) + 1; const a = {n, app:`{app_${(n % 3) + 1}}`, ws: n % 2 ? 'workspace A' : 'workspace B', sch:'2', on:true}; a.due = fNextDue(fTime, 2); autos.push(a); fDraw(`Added automation ${n}. Notice the scheduler side didn't change: still one ORACLE_APEX_AUTOMATIONS job, whatever the number of automations.`); };
+function fExplain(k, n){
+  const a = autos.find(x => x.n === n), sch = a ? SCH.find(s => s[0] === a.sch)[1] : '';
+  const T = {
+    sch: ['DBMS_SCHEDULER', 'The database\'s built-in job runner, owned by SYS. It knows nothing about individual automations. It only starts ORACLE_APEX_AUTOMATIONS on that job\'s calendar, FREQ=MINUTELY;INTERVAL=2;BYSECOND=5, and later runs the one-off jobs the check creates. Each runs as a background session inside the database.'],
+    disp: ['ORACLE_APEX_AUTOMATIONS', 'A permanent scheduler job in {apex_schema}, created by SYS when APEX was installed. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS with no arguments, so it belongs to no app. Each run reads every automation\'s next-due time from APEX\'s tables, in every app and workspace, and creates a one-off job for each one that\'s due. A run takes a few milliseconds.'],
+    auto: [`Automation ${n}`, a ? `Not a scheduler object: a row in APEX's own tables (APEX_APPL_AUTOMATIONS), created, changed and deleted in App Builder. It holds the schedule (${sch}), the status (${a.on ? 'Active' : 'Disabled'}) and the next due time (${!schMin(a.sch) ? 'none: On Demand automations are started by the APEX_AUTOMATION API, never by the check' : !a.on ? 'none while disabled' : fmt(a.due)}). Changing it creates no scheduler job.` : ''],
+    job: [`APEX$AUTOMATION_{id_${n}}`, `A one-off scheduler job in {apex_schema}, created by the check for this run only. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({id_${n}}, 'Y', 'Y', app, workspace, null), runs automation ${n}'s actions in its app's schema, then drops itself (auto_drop = TRUE). The next run gets a new job with the same name.`]
+  }[k];
+  if (T && T[1]) { $('#fWhatT').textContent = T[0]; $('#fWhatP').textContent = T[1]; }
+}
+$('#fanSvg').addEventListener('click', e => { const g = e.target.closest('[data-k]'); if (g) fExplain(g.dataset.k, +g.dataset.n); });
+$('#fanSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-k]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fExplain(g.dataset.k, +g.dataset.n); } });
 $('#fNext').onclick = fCheck;
 $('#fReset').onclick = () => { fStop(); fInit(); };
 function fStop(){ if (fTimer) { clearInterval(fTimer); fTimer = null; $('#fAuto').textContent = 'Auto'; } }
