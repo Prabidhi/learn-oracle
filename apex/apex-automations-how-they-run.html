@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-p4LugFb/zEXi+wDIDC/LxtMLeFcLiQofOJDeprTjqOI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-p/2FlJbUmqNWHwEeIWsjynGrlDAECPp27KAakHElstc='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -469,11 +469,13 @@ footer{color:var(--muted);font-size:.8rem}
   </div>
 
   <div class="card" style="margin-top:12px">
-    <h3 style="margin:0 0 6px;font-size:1.02rem">The design <span class="tag tested">tested</span></h3>
+    <h3 style="margin:0 0 6px;font-size:1.02rem">Three ways to link the two automations <span class="tag tested">two tested</span></h3>
+    <p class="small" style="margin-top:0">Chained (On Demand) and both scheduled + guard were run in the lab. "Two schedules, nothing else" is shown to explain the risk.</p>
     <div class="map"><svg id="pipeSvg" viewBox="0 0 1072 300" role="img" aria-label="Automation 1 loads the API into staging and then starts Automation 2, which merges staging into core"></svg></div>
     <div class="chips" role="group" aria-label="Design" style="margin-top:10px">
       <button class="chip" data-pd="safe" aria-pressed="true">Safe: Automation 1 starts Automation 2</button>
-      <button class="chip" data-pd="risky" aria-pressed="false">Risky: two separate schedules</button>
+      <button class="chip" data-pd="risky" aria-pressed="false">Risky: two schedules, nothing else</button>
+      <button class="chip" data-pd="guard" aria-pressed="false">Both scheduled + guard (01:00 / 01:30)</button>
       <label style="display:flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" id="pSlow"> The API is slow tonight (40 minutes)</label>
     </div>
     <div class="readout" id="pOut" aria-live="polite"></div>
@@ -485,6 +487,7 @@ footer{color:var(--muted);font-size:.8rem}
       <button class="chip" data-run="1" aria-pressed="true">Run 1: first load</button>
       <button class="chip" data-run="2" aria-pressed="false">Run 2: nothing changed + carts</button>
       <button class="chip" data-run="3" aria-pressed="false">Run 3: after drift</button>
+      <button class="chip" data-run="4" aria-pressed="false">Guard test: both scheduled</button>
     </div>
     <p class="small" id="runWhat"></p>
     <div class="wrap"><table id="runTable"></table></div>
@@ -1501,6 +1504,12 @@ const RUNS_P = {
     ['2', '2 staging to core', '15:05:05.43', '15:05:05.43', 5, 0, 0, ''],
     ['2', '2b cart headers to core', '15:05:05.43', '15:05:05.46', 2, 2, 0, 0],
     ['2', '2c cart lines to core', '15:05:05.43', '15:05:05.46', 6, 6, 0, 0]]},
+  4: {what: 'Both automations Scheduled, linked only by the guard query, started by hand so nobody waits for 01:00. 1) The merge ran first: the guard found no finished load, APEX logged NO_ACTION. 2) The load ran (these first two rows). 3) The merge ran: the guard found load 4 and merged it (no changes, the API was the same). 4) The merge ran again: nothing found, NO_ACTION, no double merge.', rows: [
+    ['4', '1 API to staging', '15:16:42.11', '', 5, '', '', ''],
+    ['4', '1b carts to staging', '15:16:42.31', '', 6, '', '', ''],
+    ['4', '2 staging to core', '15:16:42.45', '', 5, 0, 0, ''],
+    ['4', '2b cart headers to core', '15:16:42.47', '', 0, 0, 0, 0],
+    ['4', '2c cart lines to core', '15:16:42.47', '', 6, 0, 0, 0]]},
   3: {what: 'Before this run, core was changed by hand: a wrong price, a wrong quantity and an extra line the API doesn\'t have. The merge fixed exactly those three rows and touched nothing else.', rows: [
     ['3', '1 API to staging', '15:07:05.13', '15:07:05.26', 5, '', '', ''],
     ['3', '1b carts to staging', '15:07:05.26', '15:07:05.40', 6, '', '', ''],
@@ -1519,27 +1528,30 @@ drawRun(1);
 let pDesign = 'safe';
 function drawPipe(){
   document.querySelectorAll('[data-pd]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pd === pDesign)));
-  const slow = $('#pSlow').checked, risky = pDesign === 'risky', bad = risky && slow;
+  const slow = $('#pSlow').checked, risky = pDesign === 'risky', guard = pDesign === 'guard', twoSched = risky || guard, bad = risky && slow;
   const box = (x, y, w, t, s, cls) => `<g class="node ${cls}"><rect x="${x}" y="${y}" width="${w}" height="52" rx="9"/><text class="t" x="${x + 10}" y="${y + 21}">${t}</text><text class="s" x="${x + 10}" y="${y + 39}">${s}</text></g>`;
   let h = `<rect class="zone-db" x="180" y="8" width="884" height="284" rx="14"/><text class="lane" x="196" y="28">Inside the database · {your_schema}</text>`;
   h += box(14, 110, 156, 'DummyJSON API', 'products, nested carts', 'o-ords');
-  h += box(200, 44, 240, 'Automation 1 · Scheduled', risky ? 'daily 02:00' : 'daily 02:00 · then starts 2', 'o-apx');
-  h += `<text class="note" x="240" y="116">10 products → staging</text><text class="note" x="240" y="132">20 carts → staging (flattened)</text>${risky ? '' : '<text class="note" x="240" y="148">30 apex_automation.execute(2)</text>'}`;
+  h += box(200, 44, 240, 'Automation 1 · Scheduled', twoSched ? 'daily 01:00' : 'daily 01:00 · then starts 2', 'o-apx');
+  h += `<text class="note" x="240" y="116">10 products → staging</text><text class="note" x="240" y="132">20 carts → staging (flattened)</text>${twoSched ? '' : '<text class="note" x="240" y="148">30 apex_automation.execute(2)</text>'}`;
   h += box(470, 44, 190, 'PRODUCT_STAGE', 'append-only, by load_id', 'o-you');
   h += box(470, 110, 190, 'CART_STAGE', 'flat: 1 row per line', 'o-you');
-  h += box(200, 196, 240, 'Automation 2 · ' + (risky ? 'Scheduled' : 'On Demand'), risky ? 'daily 02:30, on its own' : 'only when 1 calls it', 'o-apx' + (bad ? ' bad' : ''));
+  h += box(200, 196, 240, 'Automation 2 · ' + (twoSched ? 'Scheduled' : 'On Demand'), risky ? 'daily 01:30, on its own' : guard ? 'daily 01:30 · only finished loads' : 'only when 1 calls it', 'o-apx' + (bad ? ' bad' : ''));
   h += box(700, 44, 170, 'PRODUCT_CORE', 'changes only', 'o-you');
   h += box(700, 140, 170, 'CART_HEADER', 'master', 'o-you');
   h += box(890, 196, 160, 'CART_LINE', 'detail', 'o-you');
   h += `<path class="edge" d="M170 136 L200 80"/><path class="edge" d="M440 70 L470 70"/><path class="edge" d="M440 90 C 455 90, 455 136, 470 136"/>`;
-  h += risky ? `<path class="edge ${bad ? 'hot' : ''}" stroke-dasharray="5 4" d="M222 100 L222 196"/><text class="note" x="240" y="176">${bad ? 'not linked: starts 02:30 anyway' : 'not linked: only the clock'}</text>`
+  h += guard ? `<path class="edge hot" stroke-dasharray="2 3" d="M222 100 L222 196"/><text class="note" x="240" y="168">guard query: a finished load</text><text class="note" x="240" y="182">that isn't merged yet?</text>`
+     : risky ? `<path class="edge ${bad ? 'hot' : ''}" stroke-dasharray="5 4" d="M222 100 L222 196"/><text class="note" x="240" y="176">${bad ? 'not linked: starts 01:30 anyway' : 'not linked: only the clock'}</text>`
              : `<path class="edge hot" d="M222 100 L222 196"/><text class="note" x="240" y="176">starts only after 10 and 20 succeed</text>`;
   h += `<path class="edge" d="M660 70 L700 70"/><path class="edge" d="M660 136 L700 166"/><path class="edge" d="M440 222 C 560 222, 600 166, 700 166"/><path class="edge" d="M785 192 C 785 222, 850 222, 890 222"/>`;
   h += `<text class="note" x="700" y="128">header first…</text><text class="note" x="890" y="268">…then lines</text>`;
   $('#pipeSvg').innerHTML = h;
-  $('#pOut').textContent = !risky
+  $('#pOut').textContent = guard
+    ? (slow ? 'Safe, with a wait: at 01:30 the load is still running, so the guard finds no finished load and APEX logs NO_ACTION (seen in the lab). Core is untouched. Tonight\'s load is merged at the next merge run; schedule the merge every 15 minutes until 03:00 to catch it sooner.' : 'Your design: load at 01:00, merge at 01:30. The merge only acts on a staging load that has finished and hasn\'t been merged, so it can never merge a half-loaded or old batch, and never the same load twice. Tested in the lab (Guard test below). Left running there.')
+    : !risky
     ? (slow ? 'Safe, even with a slow API: Automation 1 spends 40 minutes loading staging, and only then runs action 30, which starts Automation 2. The merge always sees tonight\'s data. If the API fails, action 20 stops the run and the merge never starts.' : 'Safe: Automation 2 has no schedule, so the 2-minute check never starts it. Automation 1\'s last action starts it, after staging is loaded. Seen in the lab: Automation 2 logged IS_JOB = No, because it ran inside Automation 1\'s run.')
-    : (slow ? 'Problem: the 02:30 merge starts while staging is still loading at 02:40. It merges yesterday\'s rows (or a half-loaded batch), and tonight\'s data waits until tomorrow. Nothing links the two automations except the clock.' : 'Works only while the API always finishes within 30 minutes. The two automations are linked only by the clock. Tick "The API is slow" to see what goes wrong.');
+    : (slow ? 'Problem: the 01:30 merge starts while staging is still loading at 01:40. It merges yesterday\'s rows (or a half-loaded batch), and tonight\'s data waits until tomorrow. Nothing links the two automations except the clock.' : 'Works only while the API always finishes within 30 minutes. The two automations are linked only by the clock. Tick "The API is slow" to see what goes wrong, then try the guard.');
 }
 document.querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { pDesign = b.dataset.pd; drawPipe(); });
 $('#pSlow').addEventListener('change', drawPipe);
@@ -1640,7 +1652,7 @@ const QUIZ = [
   {q:'A DBA changes ORACLE_APEX_AUTOMATIONS to every 3 minutes. Your automation is due every minute. How often does it run?', o:['Still every minute','Every 3 minutes','Every 2 minutes'], a:1, w:'Tested: it ran at 01:06:05, 01:09:05 and 01:12:05. The check is the fastest any automation can run, and the change applies to every automation on the database.'},
   {q:'Your automation is set FREQ=DAILY;BYHOUR=2;BYMINUTE=0. When does it run?', o:['Exactly 02:00:00','At the first 2-minute check after 02:00, for example 02:00:05 or 02:01:05, then next at the same time tomorrow','Every 2 minutes after 02:00'], a:1, w:'Inferred from the minute tests: a due automation always ran at the first check after its due time, then got its next due time. For a daily schedule that means a start within about 2 minutes of 02:00, once a day.'},
   {q:'You have 10 scheduled automations across two workspaces. How many scheduler jobs run the checks?', o:['10','2, one per workspace','1: ORACLE_APEX_AUTOMATIONS, which starts a one-off job for each automation that is due'], a:2, w:'The check job takes no arguments and belongs to no app, and there is only one. Each run reads every automation and creates APEX$AUTOMATION_{automation_id} for each one due.'},
-  {q:'Automation 1 loads staging from an API; Automation 2 merges staging into core. How do you make sure 2 never runs before 1 has finished?', o:['Schedule 2 thirty minutes after 1','Make 2 On Demand and start it with APEX_AUTOMATION.EXECUTE as the last action of 1','Run both every minute'], a:1, w:'Tested in the lab: with 2 On Demand, only 1\'s last action starts it, after its staging actions succeed ("stop execution on error"). APEX even logged 2 with IS_JOB = No, because it ran inside 1\'s run. Two schedules are linked only by the clock.'},
+  {q:'Automation 1 loads staging from an API; Automation 2 merges staging into core. How do you make sure 2 never runs before 1 has finished?', o:['Schedule 2 thirty minutes after 1 and nothing else','Either chain them (2 On Demand, started by 1\'s last action) or schedule both and give 2 a guard query that only returns finished, unmerged loads','Run both every minute'], a:1, w:'Both were tested in the lab. Chained: APEX logged 2 with IS_JOB = No, because it ran inside 1\'s run. Guarded: the merge logged NO_ACTION when no finished load existed, merged load 4 once it did, and did nothing on a second try. Two plain schedules are linked only by the clock.'},
   {q:'The API returns 2 carts: one with 4 products, one with 2. How many rows land in the flat CART_STAGE table, and how many in CART_HEADER?', o:['2 and 2','6 and 2','6 and 6'], a:1, w:'Seen in the lab: JSON_TABLE with NESTED PATH makes one staging row per line (6), repeating the header values; the merge then keeps one CART_HEADER row per cart (2) and 6 CART_LINE rows.'},
   {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to {apex_schema}.'}
 ];
