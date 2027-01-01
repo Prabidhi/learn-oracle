@@ -212,6 +212,7 @@ footer{color:var(--muted);font-size:.8rem}
         <tr><td><code>{apex_schema}</code></td><td>The schema APEX itself is installed in. Its name includes the APEX version, so it changes when APEX is upgraded.</td><td><code>APEX_240100</code> (APEX 24.1)</td></tr>
         <tr><td><code>{app_id}</code></td><td>Your APEX application's number.</td><td><code>100</code></td></tr>
         <tr><td><code>{your_automation}</code></td><td>The name you give an automation in App Builder.</td><td>Automation Run Logger</td></tr>
+        <tr><td><code>{automation_static_id}</code></td><td>The Static ID you give the automation; the APEX_AUTOMATION API uses it.</td><td><code>automation-run-logger</code></td></tr>
         <tr><td><code>{automation_id}</code></td><td>APEX's internal ID for that automation. APEX puts it in the job name.</td><td><code>4999000000000001</code></td></tr>
         <tr><td><code>{workspace_id}</code></td><td>APEX's internal number for your workspace.</td><td>a 16-digit number</td></tr>
         <tr><td><code>{your_job}</code></td><td>A job you create yourself with <code>DBMS_SCHEDULER.CREATE_JOB</code>.</td><td><code>ORACLE_APEX_TEST</code></td></tr>
@@ -448,11 +449,12 @@ end;
 
 <section id="evidence">
   <h2>9. What the lab screens showed</h2>
-  <p class="lead">The lab's screenshots, redrawn inside this page so it stays a single offline file. The SQL screens are the real output as text. The App Builder screens are simplified copies built from the real values. In both, the lab's own names are replaced with the placeholders from the names key. Pick a screen.</p>
+  <p class="lead">The lab's screenshots, redrawn inside this page so it stays a single offline file. The SQL screens show each query and the real output it returned, as text. The App Builder screens are simplified copies built from the real values. In both, the lab's own names are replaced with the placeholders from the names key. Pick a screen.</p>
   <div class="evgrid">
     <div class="evnav" role="group" aria-label="Lab screens"><p class="ev-g">Database (as DBA)</p><button class="ev-btn" data-evbtn="ev-jobs" aria-pressed="false">The jobs the APEX installer created</button><button class="ev-btn" data-evbtn="ev-allcols" aria-pressed="false">Every column of ORACLE_APEX_AUTOMATIONS</button><button class="ev-btn" data-evbtn="ev-catch" aria-pressed="false">The one-off job, caught live</button><button class="ev-btn" data-evbtn="ev-log" aria-pressed="false">Scheduler log: the check, then the one-off job</button><p class="ev-g">Developer (no DBA)</p><button class="ev-btn" data-evbtn="ev-dev" aria-pressed="false">What a developer can&#x27;t see</button><p class="ev-g">App Builder (developer)</p><button class="ev-btn" data-evbtn="ev-sqlw" aria-pressed="false">SQL Workshop refuses the DBA view</button><button class="ev-btn" data-evbtn="ev-list" aria-pressed="false">The Automations list</button><button class="ev-btn" data-evbtn="ev-settings" aria-pressed="false">An automation waiting for the check</button><button class="ev-btn" data-evbtn="ev-exec" aria-pressed="false">Execution Log: 2, 3, then 1 minute</button><p class="ev-g">Changing the check</p><button class="ev-btn" data-evbtn="ev-i3" aria-pressed="false">Check set to every 3 minutes</button><button class="ev-btn" data-evbtn="ev-i1" aria-pressed="false">Check set to every 1 minute</button><button class="ev-btn" data-evbtn="ev-clean" aria-pressed="false">Restored and cleaned up</button></div>
     <div class="evbody" aria-live="polite"><article class="ev" id="ev-jobs" hidden><h3>The jobs the APEX installer created <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Every scheduler job owned by {apex_schema}: 18 of them, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS is the one for automations. Used in <a href="#fan">2. One job, many automations</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @dba/01_apex_jobs.sql
+SQL&gt; select job_name, job_action, repeat_interval, enabled, state
+  from   dba_scheduler_jobs where owner = &#x27;{apex_schema}&#x27; order by job_name;
 
 JOB_NAME                       JOB_ACTION                                     REPEAT_INTERVAL                              ENABLED STATE
 ------------------------------ ---------------------------------------------- -------------------------------------------- ------- ---------
@@ -480,8 +482,10 @@ ORACLE_APEX_WF_TIMEOUT         WWV_FLOW_WORKFLOW.HANDLE_TIMEOUT               FR
 ORACLE_APEX_WS_NOTIFICATIONS   WWV_FLOW_IR.DO_NOTIFY                          FREQ=MINUTELY;BYMINUTE=0,30;BYSECOND=0       TRUE    SCHEDULED
 
 18 rows selected.</pre></article><article class="ev" id="ev-allcols" hidden><h3>Every column of ORACLE_APEX_AUTOMATIONS <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The full row a DBA sees. Note NUMBER_OF_ARGUMENTS = 0 (it belongs to no app), AUTO_DROP = FALSE (permanent) and LAST_RUN_DURATION of about 0.014 s. Used in <a href="#fan">2. One job, many automations</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @dba/07_dispatcher_all_columns.sql
--- DBA_SCHEDULER_JOBS: all 68 columns for ORACLE_APEX_AUTOMATIONS
+SQL&gt; select json_serialize(json_object(* returning clob) returning clob pretty)
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+-- DBA_SCHEDULER_JOBS: all 68 columns for ORACLE_APEX_AUTOMATIONS (the JSON result shown one column per line)
 
 OWNER                        {apex_schema}
 JOB_NAME                     ORACLE_APEX_AUTOMATIONS
@@ -551,7 +555,31 @@ HAS_CONSTRAINTS              FALSE
 CONNECT_CREDENTIAL_OWNER
 CONNECT_CREDENTIAL_NAME
 FAIL_ON_SCRIPT_ERROR         FALSE</pre></article><article class="ev" id="ev-catch" hidden><h3>The one-off job, caught live <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Caught with a 20 ms polling block, because the job exists for well under a second. One-off, auto_drop TRUE, six arguments. Used in <a href="#run">3. Watch one run</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @dba/04_catch_one_off_job.sql
+SQL&gt; declare
+    found boolean := false;
+  begin
+    for i in 1..8000 loop
+      for j in (select * from dba_scheduler_jobs where job_name like &#x27;APEX$AUTOMATION%&#x27;) loop
+        dbms_output.put_line(&#x27;seen at     : &#x27;||to_char(systimestamp,&#x27;HH24:MI:SS.FF3&#x27;));
+        dbms_output.put_line(&#x27;owner       : &#x27;||j.owner);
+        dbms_output.put_line(&#x27;job_name    : &#x27;||j.job_name);
+        dbms_output.put_line(&#x27;job_creator : &#x27;||j.job_creator);
+        dbms_output.put_line(&#x27;job_type    : &#x27;||j.job_type);
+        dbms_output.put_line(&#x27;job_action  : &#x27;||j.job_action);
+        dbms_output.put_line(&#x27;repeat      : &#x27;||nvl(j.repeat_interval,&#x27;(none: one-off)&#x27;));
+        dbms_output.put_line(&#x27;auto_drop   : &#x27;||j.auto_drop);
+        for a in (select argument_position, value from dba_scheduler_job_args
+                  where owner=j.owner and job_name=j.job_name order by argument_position) loop
+          dbms_output.put_line(&#x27;argument &#x27;||a.argument_position||&#x27;  : &#x27;||nvl(a.value,&#x27;(null)&#x27;));
+        end loop;
+        found := true;
+      end loop;
+      exit when found;
+      dbms_session.sleep(0.02);
+    end loop;
+    if not found then dbms_output.put_line(&#x27;not seen&#x27;); end if;
+  end;
+  /
 seen at     : 00:15:05.184
 owner       : {apex_schema}
 job_name    : APEX$AUTOMATION_{automation_id}
@@ -568,7 +596,11 @@ argument 5  : {workspace_id}
 argument 6  : (null)
 
 PL/SQL procedure successfully completed.</pre></article><article class="ev" id="ev-log" hidden><h3>Scheduler log: the check, then the one-off job <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Every 2 minutes: ORACLE_APEX_AUTOMATIONS at :05.1, then APEX$AUTOMATION_{automation_id} about 0.1 s later. {your_job} runs on its own schedule at :14. Used in <a href="#run">3. Watch one run</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @dba/03_job_log_one_run.sql
+SQL&gt; select to_char(log_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF3&#x27;) logged_utc, owner, job_name, operation, status
+  from   dba_scheduler_job_log
+  where  owner in (&#x27;{apex_schema}&#x27;,&#x27;{your_schema}&#x27;)
+  and    job_name in (&#x27;ORACLE_APEX_AUTOMATIONS&#x27;,&#x27;{your_job}&#x27;) or job_name like &#x27;APEX$AUTOMATION%&#x27;
+  order  by log_date desc fetch first 12 rows only;
 
 LOGGED_UTC   OWNER        JOB_NAME                           OPERATION                      STATUS
 ------------ ------------ ---------------------------------- ------------------------------ ----------
@@ -586,8 +618,8 @@ LOGGED_UTC   OWNER        JOB_NAME                           OPERATION          
 00:29:05.059 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 
 12 rows selected.</pre></article><article class="ev" id="ev-dev" hidden><h3>What a developer can&#x27;t see <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Connected as {your_schema}: ALL_SCHEDULER_JOBS shows 0 APEX jobs, DBA_SCHEDULER_JOBS gives ORA-00942, and only your own jobs are listed. Used in <a href="#roles">6. Developer vs DBA</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {your_schema} (developer, no DBA role)
-SQL&gt; @developer/03_what_i_cannot_see.sql
 == APEX jobs visible in ALL_SCHEDULER_JOBS (expect 0)
+SQL&gt; select count(*) apex_jobs_visible from all_scheduler_jobs where owner = &#x27;{apex_schema}&#x27;;
 
 APEX_JOBS_VISIBLE
 -----------------
@@ -596,6 +628,7 @@ APEX_JOBS_VISIBLE
 1 row selected.
 
 == DBA view (expect ORA-00942)
+SQL&gt; select count(*) from dba_scheduler_jobs;
 select count(*) from dba_scheduler_jobs
                      *
 ERROR at line 1:
@@ -603,6 +636,7 @@ ORA-00942: table or view &quot;SYS&quot;.&quot;DBA_SCHEDULER_JOBS&quot; does not
 Help: https://docs.oracle.com/error-help/db/ora-00942/
 
 == my own jobs (USER_SCHEDULER_JOBS)
+SQL&gt; select job_name, job_type, repeat_interval, enabled, state from user_scheduler_jobs;
 
 JOB_NAME             JOB_TYPE         REPEAT_INTERVAL            ENABL STATE
 -------------------- ---------------- -------------------------- ----- --------------------
@@ -611,8 +645,7 @@ JOB_NAME             JOB_TYPE         REPEAT_INTERVAL            ENABL STATE
 
 2 rows selected.</pre></article><article class="ev" id="ev-sqlw" hidden><h3>SQL Workshop refuses the DBA view <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Signed in as the developer, the query runs as {your_schema} (top right) and gets ORA-00942. Used in <a href="#roles">6. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>SQL Workshop</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">SQL Commands</div><div class="scr-body"><div class="row" style="justify-content:flex-end;margin:0 0 6px"><span class="small">Schema</span> <span class="scr-input">{your_schema}</span></div><pre class="scr-editor">select owner, job_name, repeat_interval
 from   dba_scheduler_jobs
-where  job_name = 'ORACLE_APEX_AUTOMATIONS'</pre><div class="scr-tabs"><b>Results</b><span>Explain</span><span>Describe</span><span>Saved SQL</span><span>History</span></div><p class="scr-err">✗ Error at line 2/8: ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist</p></div></div></article><article class="ev" id="ev-list" hidden><h3>The Automations list <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">A developer&#x27;s view of every automation in the app: type, schedule status, last run and next run. No scheduler job is shown anywhere. Used in <a href="#roles">6. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Name</th><th>Type</th><th>Execute Actions When</th><th>Schedule Status</th><th>Last Run</th><th>Next Run</th></tr></thead><tbody><tr><td class="scr-link">{your_automation}</td><td>Scheduled</td><td>Always</td><td>Active</td><td>01/01/2027 12:35:05 AM</td><td>01/01/2027 12:37:00 AM</td></tr><tr><td class="scr-link">{another_automation}</td><td>On Demand</td><td>Always</td><td>Disabled</td><td>11/18/2026 04:25:31 PM</td><td></td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-settings" hidden><h3>An automation waiting for the check <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Captured during the 3-minute test, just before a check. The automation was due 115 seconds earlier but hadn&#x27;t run: it waits for ORACLE_APEX_AUTOMATIONS. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / {your_automation}</div><div class="scr-body"><h4 class="scr-h">Automation: {your_automation}</h4><dl class="scr-form"><dt>Name</dt><dd><span class="scr-input">{your_automation}</span></dd><dt>Static ID</dt><dd><span class="scr-input">automation-run-logger</span></dd><dt>Last Execution</dt><dd><b>3 minutes ago</b></dd><dt>Currently Executing</dt><dd><b>No</b></dd><dt>Next Execution Due</dt><dd><b class="scr-hot">115 seconds ago</b></dd><dt>Type</dt><dd><span class="scr-seg">On Demand</span><span class="scr-seg on">Scheduled</span></dd><dt>Schedule Expression</dt><dd><span class="scr-input">FREQ=MINUTELY;INTERVAL=1</span></dd><dt>Schedule Status</dt><dd><span class="scr-seg on">Active</span><span class="scr-seg">Disabled</span></dd><dt>Actions Initiated On</dt><dd><span class="scr-seg">Query</span><span class="scr-seg">Function Body Returning Boolean</span><span class="scr-seg on">Always</span></dd></dl><div class="wrap"><table class="scr-table"><thead><tr><th>Action</th><th>Execution Sequence</th><th>Action Type</th><th>Location</th></tr></thead><tbody><tr><td>Insert run log row</td><td>10</td><td>Execute Code</td><td>Local Database</td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-exec" hidden><h3>Execution Log: 2, 3, then 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The same every-minute automation, run under three settings of the check. The gaps between runs follow the check, not the automation&#x27;s own schedule. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / Execution Log</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Start Timestamp</th><th>Automation</th><th>Status</th><th>Successful Rows</th><th>Error Rows</th><th class="scr-note">Check was every…</th></tr></thead><tbody><tr class="rh1"><td>01/01/2027 01:19:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:18:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:17:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:16:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh3"><td>01/01/2027 01:15:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:12:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:09:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:06:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh2"><td>01/01/2027 01:03:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 01:01:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 00:59:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr></tbody></table></div><p class="small" style="margin:8px 0 0">The last column isn't in APEX; it's added here to show which setting each run happened under. Read from the bottom up: every 2 minutes, then 3, then 1.</p></div></div></article><article class="ev" id="ev-i3" hidden><h3>Check set to every 3 minutes <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The command, the new next check (01:06:05), then the every-minute automation running at 01:06, 01:09 and 01:12. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @interval/06_set_every_3_min.sql
+where  job_name = 'ORACLE_APEX_AUTOMATIONS'</pre><div class="scr-tabs"><b>Results</b><span>Explain</span><span>Describe</span><span>Saved SQL</span><span>History</span></div><p class="scr-err">✗ Error at line 2/8: ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist</p></div></div></article><article class="ev" id="ev-list" hidden><h3>The Automations list <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">A developer&#x27;s view of every automation in the app: type, schedule status, last run and next run. No scheduler job is shown anywhere. Used in <a href="#roles">6. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Name</th><th>Type</th><th>Execute Actions When</th><th>Schedule Status</th><th>Last Run</th><th>Next Run</th></tr></thead><tbody><tr><td class="scr-link">{your_automation}</td><td>Scheduled</td><td>Always</td><td>Active</td><td>01/01/2027 12:35:05 AM</td><td>01/01/2027 12:37:00 AM</td></tr><tr><td class="scr-link">{another_automation}</td><td>On Demand</td><td>Always</td><td>Disabled</td><td>11/18/2026 04:25:31 PM</td><td></td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-settings" hidden><h3>An automation waiting for the check <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Captured during the 3-minute test, just before a check. The automation was due 115 seconds earlier but hadn&#x27;t run: it waits for ORACLE_APEX_AUTOMATIONS. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / {your_automation}</div><div class="scr-body"><h4 class="scr-h">Automation: {your_automation}</h4><dl class="scr-form"><dt>Name</dt><dd><span class="scr-input">{your_automation}</span></dd><dt>Static ID</dt><dd><span class="scr-input">{automation_static_id}</span></dd><dt>Last Execution</dt><dd><b>3 minutes ago</b></dd><dt>Currently Executing</dt><dd><b>No</b></dd><dt>Next Execution Due</dt><dd><b class="scr-hot">115 seconds ago</b></dd><dt>Type</dt><dd><span class="scr-seg">On Demand</span><span class="scr-seg on">Scheduled</span></dd><dt>Schedule Expression</dt><dd><span class="scr-input">FREQ=MINUTELY;INTERVAL=1</span></dd><dt>Schedule Status</dt><dd><span class="scr-seg on">Active</span><span class="scr-seg">Disabled</span></dd><dt>Actions Initiated On</dt><dd><span class="scr-seg">Query</span><span class="scr-seg">Function Body Returning Boolean</span><span class="scr-seg on">Always</span></dd></dl><div class="wrap"><table class="scr-table"><thead><tr><th>Action</th><th>Execution Sequence</th><th>Action Type</th><th>Location</th></tr></thead><tbody><tr><td>Insert run log row</td><td>10</td><td>Execute Code</td><td>Local Database</td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-exec" hidden><h3>Execution Log: 2, 3, then 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The same every-minute automation, run under three settings of the check. The gaps between runs follow the check, not the automation&#x27;s own schedule. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / Execution Log</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Start Timestamp</th><th>Automation</th><th>Status</th><th>Successful Rows</th><th>Error Rows</th><th class="scr-note">Check was every…</th></tr></thead><tbody><tr class="rh1"><td>01/01/2027 01:19:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:18:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:17:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:16:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh3"><td>01/01/2027 01:15:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:12:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:09:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:06:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh2"><td>01/01/2027 01:03:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 01:01:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 00:59:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr></tbody></table></div><p class="small" style="margin:8px 0 0">The last column isn't in APEX; it's added here to show which setting each run happened under. Read from the bottom up: every 2 minutes, then 3, then 1.</p></div></div></article><article class="ev" id="ev-i3" hidden><h3>Check set to every 3 minutes <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The command, the new next check (01:06:05), then the every-minute automation running at 01:06, 01:09 and 01:12. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; begin
     dbms_scheduler.set_attribute(
       name      =&gt; &#x27;{apex_schema}.ORACLE_APEX_AUTOMATIONS&#x27;,
@@ -623,6 +656,13 @@ SQL&gt; begin
 
 PL/SQL procedure successfully completed.
 
+SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
+         to_char(last_start_date,&#x27;HH24:MI:SS&#x27;) last_start,
+         to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
+         to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
 ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=3;BYSECOND=5      TRUE  SCHEDULED             2056 01:03:05     01:06:05     01:03:20
@@ -630,8 +670,13 @@ ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=3;BYSECOND=5      TRUE  SCHEDULE
 1 row selected.
 
 SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @interval/05_watch.sql 10   -- last 10 minutes, check set to every 3 minutes
 == scheduler run history (newest first)
+SQL&gt; select to_char(actual_start_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF2&#x27;) started, job_name, status
+  from   dba_scheduler_job_run_details
+  where  owner = &#x27;{apex_schema}&#x27;
+  and    (job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27; or job_name like &#x27;APEX$AUTOMATION%&#x27;)
+  and    actual_start_date &gt; systimestamp - interval &#x27;10&#x27; minute
+  order  by actual_start_date desc;
 
 STARTED        JOB_NAME                           STATUS
 -------------- ---------------------------------- ------------------------------
@@ -647,6 +692,9 @@ STARTED        JOB_NAME                           STATUS
 8 rows selected.
 
 == the test automation (schedule every minute)
+SQL&gt; select name, polling_interval, to_char(polling_last_run_timestamp,&#x27;HH24:MI:SS&#x27;) last_run,
+         to_char(polling_next_run_timestamp,&#x27;HH24:MI:SS&#x27;) next_due, to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   apex_240100.apex_appl_automations where static_id = &#x27;{automation_static_id}&#x27;;
 
 NAME                   POLLING_INTERVAL           LAST_RUN NEXT_DUE DB_NOW
 ---------------------- -------------------------- -------- -------- --------
@@ -654,12 +702,18 @@ NAME                   POLLING_INTERVAL           LAST_RUN NEXT_DUE DB_NOW
 
 1 row selected.
 
+SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
+         to_char(last_start_date,&#x27;HH24:MI:SS&#x27;) last_start,
+         to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
+         to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
 ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=3;BYSECOND=5      TRUE  SCHEDULED             2059 01:12:05     01:15:05     01:12:34
 
 1 row selected.</pre></article><article class="ev" id="ev-i1" hidden><h3>Check set to every 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The next check moved to 01:16:05, and the automation then ran every minute. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @interval/07_set_every_1_min.sql
 SQL&gt; begin
     dbms_scheduler.set_attribute(
       name      =&gt; &#x27;{apex_schema}.ORACLE_APEX_AUTOMATIONS&#x27;,
@@ -670,6 +724,13 @@ SQL&gt; begin
 
 PL/SQL procedure successfully completed.
 
+SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
+         to_char(last_start_date,&#x27;HH24:MI:SS&#x27;) last_start,
+         to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
+         to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
 ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=1;BYSECOND=5      TRUE  SCHEDULED             2060 01:15:05     01:16:05     01:15:23
@@ -677,8 +738,13 @@ ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=1;BYSECOND=5      TRUE  SCHEDULE
 1 row selected.
 
 SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @interval/05_watch.sql 6   -- last 6 minutes, check set to every 1 minute
 == scheduler run history (newest first)
+SQL&gt; select to_char(actual_start_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF2&#x27;) started, job_name, status
+  from   dba_scheduler_job_run_details
+  where  owner = &#x27;{apex_schema}&#x27;
+  and    (job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27; or job_name like &#x27;APEX$AUTOMATION%&#x27;)
+  and    actual_start_date &gt; systimestamp - interval &#x27;6&#x27; minute
+  order  by actual_start_date desc;
 
 STARTED        JOB_NAME                           STATUS
 -------------- ---------------------------------- ------------------------------
@@ -696,6 +762,9 @@ STARTED        JOB_NAME                           STATUS
 10 rows selected.
 
 == the test automation (schedule every minute)
+SQL&gt; select name, polling_interval, to_char(polling_last_run_timestamp,&#x27;HH24:MI:SS&#x27;) last_run,
+         to_char(polling_next_run_timestamp,&#x27;HH24:MI:SS&#x27;) next_due, to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   apex_240100.apex_appl_automations where static_id = &#x27;{automation_static_id}&#x27;;
 
 NAME                   POLLING_INTERVAL           LAST_RUN NEXT_DUE DB_NOW
 ---------------------- -------------------------- -------- -------- --------
@@ -703,13 +772,20 @@ NAME                   POLLING_INTERVAL           LAST_RUN NEXT_DUE DB_NOW
 
 1 row selected.
 
+SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
+         to_char(last_start_date,&#x27;HH24:MI:SS&#x27;) last_start,
+         to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
+         to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
 ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=1;BYSECOND=5      TRUE  SCHEDULED             2064 01:19:05     01:20:05     01:19:39
 
 1 row selected.</pre></article><article class="ev" id="ev-clean" hidden><h3>Restored and cleaned up <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Privileges back to normal, only the original automation left, no leftover jobs, and the check back to FREQ=MINUTELY;INTERVAL=2;BYSECOND=5. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
-SQL&gt; @dba/08_after_cleanup.sql
 == {your_schema} privileges (expect CREATE PROCEDURE, SESSION, TABLE)
+SQL&gt; select privilege from dba_sys_privs where grantee=&#x27;{your_schema}&#x27; order by 1;
 
 PRIVILEGE
 --------------------
@@ -720,6 +796,7 @@ CREATE TABLE
 3 rows selected.
 
 == automations in app {app_id} (expect only {another_automation})
+SQL&gt; select name, trigger_type_code, polling_status_code from apex_240100.apex_appl_automations where application_id=100;
 
 NAME             TRIGGER POLLING_
 ---------------- ------- --------
@@ -728,6 +805,7 @@ NAME             TRIGGER POLLING_
 1 row selected.
 
 == {your_schema} jobs (expect only {another_job}, which existed before the test)
+SQL&gt; select job_name, state from dba_scheduler_jobs where owner=&#x27;{your_schema}&#x27;;
 
 JOB_NAME             STATE
 -------------------- ---------------
@@ -736,6 +814,7 @@ JOB_NAME             STATE
 1 row selected.
 
 == leftover APEX$AUTOMATION jobs (expect 0)
+SQL&gt; select count(*) leftover_jobs from dba_scheduler_jobs where job_name like &#x27;APEX$AUTOMATION%&#x27;;
 
 LEFTOVER_JOBS
 -------------
@@ -744,6 +823,7 @@ LEFTOVER_JOBS
 1 row selected.
 
 == test table (expect 0)
+SQL&gt; select count(*) test_tables from dba_tables where owner=&#x27;{your_schema}&#x27; and table_name like &#x27;AUTOMATION_%&#x27;;
 
 TEST_TABLES
 -----------
@@ -751,7 +831,12 @@ TEST_TABLES
 
 1 row selected.
 
-SQL&gt; @interval/00_show_dispatcher.sql
+SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
+         to_char(last_start_date,&#x27;HH24:MI:SS&#x27;) last_start,
+         to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
+         to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
+  from   dba_scheduler_jobs
+  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
