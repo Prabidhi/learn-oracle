@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-p/2FlJbUmqNWHwEeIWsjynGrlDAECPp27KAakHElstc='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-IhuA12+HxfVtudr/2R6a+ZtLXrXOzLPoGgXAj+d0ORY='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -216,6 +216,30 @@ ol.proof li{padding-left:4px}
 tr.st-stage td:first-child{border-left:3px solid var(--a)}
 tr.st-core td:first-child{border-left:3px solid var(--ok)}
 
+/* run flow */
+#flowSvg{min-width:940px}
+.fcol{cursor:pointer}
+.fcol rect{fill:transparent;stroke:none}
+.fcol:hover rect{fill:var(--chip)}
+.fcol.now rect{fill:var(--hot-soft);stroke:var(--hot);stroke-width:1.5}
+.fcol:focus{outline:none}
+.fcol:focus rect{stroke:var(--fg);stroke-width:1.5}
+.fnum{font:700 12px var(--sans);fill:var(--fg)}
+.ftime{font:10.5px var(--mono);fill:var(--muted)}
+.flane{stroke:var(--line);stroke-width:1}
+.flt{font:700 12.5px var(--sans)}
+.fls{font:11px var(--mono);fill:var(--muted)}
+.lane-apx{fill:var(--apx)}.lane-sch{fill:var(--sch)}.lane-you{fill:var(--you)}
+.fev rect{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.fev text{font:600 11px var(--sans);fill:var(--fg)}
+.fev.past rect{stroke:var(--a);fill:var(--a-soft)}
+.fev.now rect{stroke:var(--hot);fill:var(--hot-soft);stroke-width:2}
+.fev.future{opacity:.28}
+.flife{fill:var(--apx);opacity:.35}
+.farrow{fill:none;stroke:var(--muted);stroke-width:1.5}
+.farrow.now{stroke:var(--hot);stroke-width:2}
+.fheadp{fill:var(--muted)}
+
 /* dba briefing */
 .brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
@@ -353,12 +377,14 @@ footer{color:var(--muted);font-size:.8rem}
       <button class="btn ghost" id="pReset">Reset</button>
     </div>
     <div class="say" id="pSay" aria-live="polite"></div>
+    <div class="map" style="margin-top:12px;padding:0"><svg id="flowSvg" viewBox="0 0 1072 380" role="group" aria-label="Swimlane flow of one automation run: who does what at each step"></svg></div>
+    <p class="small" style="margin:4px 0 0">One column per step; click a column to jump to it. Columns are steps, not equal amounts of time: steps 4 to 10 all happen within one second.</p>
     <div class="panes">
       <div class="pane"><h4>DBA_SCHEDULER_JOBS (DBA only)</h4><ul id="vJobs"></ul></div>
       <div class="pane"><h4>APEX_AUTOMATION_LOG</h4><ul id="vLog"></ul></div>
       <div class="pane"><h4>Your table {your_table}</h4><ul id="vTab"></ul></div>
     </div>
-    <ol class="steps" id="pSteps"></ol>
+    <details style="margin-top:10px"><summary class="small">Step list (the same run as text)</summary><ol class="steps" id="pSteps"></ol></details>
   </div>
 <p class="small evlinks">Lab screens: <a href="#evidence" data-ev="ev-catch">the one-off job caught live</a> · <a href="#evidence" data-ev="ev-log">the scheduler log</a></p>
 </section>
@@ -1263,7 +1289,59 @@ const RUNS = [
 ];
 let step = 0, timer = null;
 const paneHtml = rows => rows.length ? rows.map(([txt, cls]) => `<li class="${cls||''}">${esc(txt)}</li>`).join('') : '<li class="empty">(no rows)</li>';
+/* swimlane flow: one lane per player, one column per step */
+const LANES = [
+  ['Automation settings', 'APEX tables', 'apx'],
+  ['DBMS_SCHEDULER', 'the alarm clock', 'sch'],
+  ['ORACLE_APEX_AUTOMATIONS', 'the check', 'apx'],
+  ['APEX$AUTOMATION_{id}', 'one-off job', 'apx'],
+  ['Your code', '{your_schema}', 'you'],
+  ['APEX_AUTOMATION_LOG', "APEX's log", 'apx']
+];
+const FT = ['02:27', '03:05', '04:00', '05:05.061', '05:05.1', '05:05.383', '05:05.497', '05:05.566', '05:05.569', '05:06'];
+/* [step index, lane, label] */
+const FEV = [
+  [0, 0, 'next: 04:00'],
+  [1, 1, 'alarm'], [1, 2, 'not due'],
+  [2, 0, 'due now'],
+  [3, 1, 'alarm'], [3, 2, 'due → go'],
+  [4, 2, 'creates job'], [4, 3, 'created'],
+  [5, 1, 'starts it'], [5, 3, 'running'],
+  [6, 4, 'in schema'], [6, 5, 'log: start'],
+  [7, 4, 'insert row'],
+  [8, 5, 'SUCCESS'], [8, 0, 'next: 07:00'],
+  [9, 3, 'deleted']
+];
+/* [step index, from lane, to lane] */
+const FAR = [[1, 1, 2], [3, 1, 2], [4, 2, 3], [5, 1, 3], [6, 3, 4], [6, 3, 5], [8, 4, 5]];
+function drawFlow(cur){
+  const X0 = 196, CW = 87, Y0 = 70, LH = 50, cx = i => X0 + i * CW + CW / 2, ly = l => Y0 + l * LH + LH / 2;
+  let h = `<text class="note" x="${cx(3) - 38}" y="16">all of this: under 1 second</text><path class="edge" d="M${X0 + 3 * CW + 4} 22 L${X0 + 3 * CW + 4} 28 L${X0 + 10 * CW - 4} 28 L${X0 + 10 * CW - 4} 22"/>`;
+  FT.forEach((tm, i) => {
+    h += `<g class="fcol${i === cur ? ' now' : ''}" data-fs="${i}" tabindex="0" role="button" aria-label="Step ${i + 1}, ${tm}"><rect x="${X0 + i * CW + 2}" y="34" width="${CW - 4}" height="${LANES.length * LH + 40}" rx="8"/>`
+       + `<text class="fnum" x="${cx(i)}" y="50" text-anchor="middle">${i + 1}</text><text class="ftime" x="${cx(i)}" y="64" text-anchor="middle">${tm}</text></g>`;
+  });
+  LANES.forEach(([t1, t2, o], l) => {
+    const y = Y0 + l * LH;
+    h += `<line class="flane" x1="8" y1="${y + LH}" x2="${X0 + 10 * CW}" y2="${y + LH}"/>`;
+    h += `<text class="flt lane-${o}" x="12" y="${y + 22}">${esc(t1)}</text><text class="fls" x="12" y="${y + 38}">${esc(t2)}</text>`;
+  });
+  /* the one-off job's life: created at step 5, gone after step 10 */
+  const life = cur >= 4 ? Math.min(cur, 9) : -1;
+  if (life >= 4) h += `<rect class="flife" x="${cx(4)}" y="${ly(3) - 4}" width="${cx(life) - cx(4)}" height="8" rx="4"/>`;
+  FAR.forEach(([s, a, b]) => { if (s > cur) return; const y1 = ly(a) + (b > a ? 13 : -13), y2 = ly(b) + (b > a ? -15 : 15);
+    h += `<path class="farrow${s === cur ? ' now' : ''}" d="M${cx(s) - 30} ${y1} L${cx(s) - 30} ${y2}" marker-end="url(#fhead)"/>`; });
+  FEV.forEach(([s, l, lab]) => {
+    const st = s < cur ? 'past' : s === cur ? 'now' : 'future';
+    h += `<g class="fev ${st}"><rect x="${cx(s) - 40}" y="${ly(l) - 12}" width="80" height="24" rx="12"/><text x="${cx(s)}" y="${ly(l) + 4}" text-anchor="middle">${esc(lab)}</text></g>`;
+  });
+  h = `<defs><marker id="fhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="fheadp"/></marker></defs>` + h;
+  $('#flowSvg').innerHTML = h;
+}
+$('#flowSvg').addEventListener('click', e => { const g = e.target.closest('[data-fs]'); if (g) { stopPlay(); step = +g.dataset.fs; showStep(); } });
+$('#flowSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-fs]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); stopPlay(); step = +g.dataset.fs; showStep(); } });
 function showStep(){
+  drawFlow(step);
   const s = RUNS[step];
   $('#clk').textContent = s.t; $('#pSay').textContent = s.say;
   $('#vJobs').innerHTML = paneHtml(s.jobs); $('#vLog').innerHTML = paneHtml(s.log); $('#vTab').innerHTML = paneHtml(s.tab);
