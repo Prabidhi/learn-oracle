@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-oo7TFjcWi5HnnIcqEwnfQwLvBaCxUJQidc0Nj0LjqIs='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-p4LugFb/zEXi+wDIDC/LxtMLeFcLiQofOJDeprTjqOI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -206,6 +206,16 @@ ol.proof li{padding-left:4px}
 .zone{fill:var(--chip);stroke:var(--line);stroke-width:1;opacity:.9}
 .zone-ws{fill:var(--bg);stroke:var(--line);stroke-dasharray:4 3}
 
+/* pipeline */
+#pipeSvg{min-width:900px}
+.node.bad rect{stroke:var(--bad);stroke-width:3}
+.nest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.nest{grid-template-columns:minmax(0,1fr)}}
+.nest-h{margin:0 0 4px;font-weight:600;font-size:.9rem}
+.nest td.rep{background:var(--hot-soft)}
+tr.st-stage td:first-child{border-left:3px solid var(--a)}
+tr.st-core td:first-child{border-left:3px solid var(--ok)}
+
 /* dba briefing */
 .brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr)}}
@@ -231,7 +241,7 @@ footer{color:var(--muted);font-size:.8rem}
   <p>One job checks every two minutes, then starts a short-lived job for each automation that's due. Followed step by step in a practice lab.</p>
   <div class="idea"><b>Key idea:</b> your automation never gets its own permanent job. APEX keeps its schedule in APEX's own tables. One APEX job, <code>ORACLE_APEX_AUTOMATIONS</code>, checks them every 2 minutes. For each automation that's due it creates a one-off job, <code>APEX$AUTOMATION_{automation_id}</code>. That job runs your code in your schema and then deletes itself.</div>
   <div class="banner">Everything here was observed in a local practice lab: Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat. Times are the lab database's clock. Facts are marked <span class="tag tested">tested</span> when seen in the lab and <span class="tag inferred">inferred</span> when they follow from what was seen but weren't tried.</div>
-  <a class="dba-start" href="#dba">A DBA new to APEX? Start with section 8: a one-paragraph briefing and seven read-only queries →</a>
+  <a class="dba-start" href="#dba">A DBA new to APEX? Start with section 9: a one-paragraph briefing and seven read-only queries →</a>
   <details class="names" open>
     <summary><b>Names on this page.</b> Anything in <code>{braces}</code> is a placeholder: swap in your own name. Everything else is fixed by Oracle or APEX and is the same in every database.</summary>
     <div class="wrap"><table>
@@ -259,12 +269,13 @@ footer{color:var(--muted);font-size:.8rem}
   <a href="#run">3. Watch one run</a>
   <a href="#sched">4. Try a schedule</a>
   <a href="#change">5. Change the check</a>
-  <a href="#roles">6. Developer vs DBA</a>
-  <a href="#compare">7. Your job vs APEX's job</a>
-  <a href="#dba">8. DBA briefing</a>
-  <a href="#proof">9. How it was proven</a>
-  <a href="#evidence">10. Lab screens</a>
-  <a href="#quiz">11. Quiz</a>
+  <a href="#pipeline">6. API → staging → core</a>
+  <a href="#roles">7. Developer vs DBA</a>
+  <a href="#compare">8. Your job vs APEX's job</a>
+  <a href="#dba">9. DBA briefing</a>
+  <a href="#proof">10. How it was proven</a>
+  <a href="#evidence">11. Lab screens</a>
+  <a href="#quiz">12. Quiz</a>
   <div class="themes" id="themes" role="group" aria-label="Colour theme"></div>
 </div></nav>
 <main>
@@ -434,7 +445,7 @@ footer{color:var(--muted);font-size:.8rem}
           <li>Schedule Status is <b>Active</b>. After importing the app it's switched off again, so switch it back on (seen in the lab).</li>
           <li>Leave the 2-minute check alone. It costs a few seconds of CPU a day, and slowing it only makes the run start later.</li>
           <li>Expect the run up to about 2 minutes after 02:00, not on the second.</li>
-          <li>Next morning, check App Builder → Automations → Execution Log, or <code>APEX_AUTOMATION_LOG</code> (section 6).</li>
+          <li>Next morning, check App Builder → Automations → Execution Log, or <code>APEX_AUTOMATION_LOG</code> (section 7).</li>
         </ul>
         <p style="margin:8px 0 4px"><b>Not tested</b></p>
         <p class="small" style="margin:0">If the database is down at 02:00, the same rule says the run should happen once, at the first check after the database starts. This wasn't tried.</p>
@@ -444,8 +455,137 @@ footer{color:var(--muted);font-size:.8rem}
   <div class="analogy" style="margin-top:12px"><b>Keep in mind:</b> there's only one check, so changing it changes <em>every</em> automation on the database. No automation can start between checks. This is an APEX-owned job. Whether Oracle supports changing it, and whether an APEX upgrade puts it back to 2 minutes, wasn't tested, so agree it with your DBA and check it again after upgrades. App Builder's "Set Execution Interval" button is something else: it belongs to each automation's Interval Builder and sets that automation's own schedule.</div>
 </section>
 
+<section id="pipeline">
+  <h2>6. A real pipeline: API → staging → core</h2>
+  <p class="lead">Built and run in the lab with dummy data from <a href="https://dummyjson.com" target="_blank" rel="noopener noreferrer">DummyJSON</a>, a free fake-data test API. A nightly load lands the API's data untouched in staging, then applies only the changes to core tables. The key rule: <b>the core load must never start before the staging load has finished.</b></p>
+  <div class="card">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">First: what "On Demand" means (it isn't REST)</h3>
+    <div class="wrap"><table>
+      <thead><tr><th>An automation's…</th><th>Choices</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><b>Type</b>: <i>when</i> it runs</td><td>Scheduled · On Demand</td><td>Scheduled: the 2-minute check starts it when it's due. On Demand (<code>TRIGGER_TYPE_CODE = API</code>): only when your code calls <code>APEX_AUTOMATION.EXECUTE</code>, a PL/SQL package. Nothing to do with REST.</td></tr>
+        <tr><td><b>Source</b>: <i>what</i> it works on</td><td>Query (local table or a REST data source) · Function · Always</td><td>Where the rows come from. A REST data source works with either type, so "REST data source, every night" is fine.</td></tr>
+      </tbody></table></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">The design <span class="tag tested">tested</span></h3>
+    <div class="map"><svg id="pipeSvg" viewBox="0 0 1072 300" role="img" aria-label="Automation 1 loads the API into staging and then starts Automation 2, which merges staging into core"></svg></div>
+    <div class="chips" role="group" aria-label="Design" style="margin-top:10px">
+      <button class="chip" data-pd="safe" aria-pressed="true">Safe: Automation 1 starts Automation 2</button>
+      <button class="chip" data-pd="risky" aria-pressed="false">Risky: two separate schedules</button>
+      <label style="display:flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" id="pSlow"> The API is slow tonight (40 minutes)</label>
+    </div>
+    <div class="readout" id="pOut" aria-live="polite"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">What each real run did <span class="tag tested">tested</span></h3>
+    <div class="chips" role="group" aria-label="Which run">
+      <button class="chip" data-run="1" aria-pressed="true">Run 1: first load</button>
+      <button class="chip" data-run="2" aria-pressed="false">Run 2: nothing changed + carts</button>
+      <button class="chip" data-run="3" aria-pressed="false">Run 3: after drift</button>
+    </div>
+    <p class="small" id="runWhat"></p>
+    <div class="wrap"><table id="runTable"></table></div>
+    <p class="small" style="margin-bottom:0">Read the Started column: the staging steps (1, 1b) always finish before the core steps (2, 2b, 2c) start. In APEX's own log, Automation 2 shows <code>IS_JOB = No</code>: it ran inside Automation 1's run, not as a job of its own.</p>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">Nested JSON → flat staging → master and detail <span class="tag tested">tested</span></h3>
+    <p class="small" style="margin-top:0">Cart 2 from the lab, as the API sent it, as staging stored it and as core keeps it.</p>
+    <div class="nest">
+      <div><p class="nest-h">1. API (nested)</p><pre>{ "id": 2, "userId": 2,
+  "total": 139.93,
+  "products": [
+    { "id": 86,  "quantity": 5,
+      "total": 99.95 },
+    { "id": 104, "quantity": 2,
+      "total": 39.98 }
+  ] }</pre><p class="small">Titles and prices left out here to keep it short.</p></div>
+      <div><p class="nest-h">2. CART_STAGE (flat: one row per line)</p>
+        <div class="wrap"><table><thead><tr><th>cart</th><th>user</th><th>total</th><th>product</th><th>qty</th><th>line</th></tr></thead>
+        <tbody><tr><td>2</td><td>2</td><td class="rep">139.93</td><td>86</td><td>5</td><td>99.95</td></tr><tr><td>2</td><td>2</td><td class="rep">139.93</td><td>104</td><td>2</td><td>39.98</td></tr></tbody></table></div>
+        <p class="small">The header values (cart, user, total) repeat on each line.</p></div>
+      <div><p class="nest-h">3. Core (master → detail)</p>
+        <div class="wrap"><table><thead><tr><th colspan="3">CART_HEADER</th></tr></thead><tbody><tr><td>cart 2</td><td>user 2</td><td>139.93</td></tr></tbody></table></div>
+        <div class="wrap" style="margin-top:6px"><table><thead><tr><th colspan="3">CART_LINE</th></tr></thead><tbody><tr><td>cart 2</td><td>product 86</td><td>qty 5</td></tr><tr><td>cart 2</td><td>product 104</td><td>qty 2</td></tr></tbody></table></div>
+        <p class="small">One header, two lines. Header first, because the lines reference it.</p></div>
+    </div>
+  </div>
+
+  <details class="card" style="margin-top:12px"><summary><b>The key SQL</b> (the full scripts are in the lab write-up)</summary>
+    <p class="small">Flatten nested JSON into staging (Automation 1, action 20):</p>
+<pre>insert into cart_stage (load_id, cart_id, user_id, cart_total, product_id, product_title, price, quantity, line_total)
+select l_load, jt.cart_id, jt.user_id, jt.cart_total, jt.product_id, jt.product_title, jt.price, jt.quantity, jt.line_total
+  from json_table(l_json, '$.carts[*]'
+         columns (cart_id    number path '$.id',
+                  user_id    number path '$.userId',
+                  cart_total number path '$.total',
+                  nested path '$.products[*]'
+                    columns (product_id    number        path '$.id',
+                             product_title varchar2(200) path '$.title',
+                             price         number        path '$.price',
+                             quantity      number        path '$.quantity',
+                             line_total    number        path '$.total'))) jt;</pre>
+    <p class="small">Start the merge only after staging is loaded (Automation 1, action 30, "stop execution on error" on every action):</p>
+<pre>begin
+  apex_automation.execute(p_application_id => {app_id}, p_static_id => 'merge-staging-to-core');
+end;</pre>
+    <p class="small">Apply only the deltas (Automation 2): update a line only if something changed, insert new ones, then remove lines that left the cart:</p>
+<pre>merge into cart_line l
+using (select cart_id, product_id, product_title, price, quantity, line_total
+         from cart_stage where load_id = l_load) s
+   on (l.cart_id = s.cart_id and l.product_id = s.product_id)
+ when matched then update
+      set l.quantity = s.quantity, l.price = s.price, l.line_total = s.line_total,
+          l.updated_at = systimestamp, l.last_load_id = l_load
+    where decode(s.quantity, l.quantity, 0, 1) = 1 or decode(s.price, l.price, 0, 1) = 1
+       or decode(s.line_total, l.line_total, 0, 1) = 1
+ when not matched then insert (cart_id, product_id, product_title, price, quantity, line_total, last_load_id)
+      values (s.cart_id, s.product_id, s.product_title, s.price, s.quantity, s.line_total, l_load);
+
+delete from cart_line l
+ where l.cart_id in (select cart_id from cart_stage where load_id = l_load)
+   and not exists (select 1 from cart_stage s
+                    where s.load_id = l_load and s.cart_id = l.cart_id and s.product_id = l.product_id);</pre>
+    <p class="small"><code>DECODE(a, b, 0, 1)</code> treats two NULLs as equal, so a NULL that stays NULL isn't counted as a change.</p>
+  </details>
+
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:1.02rem">Your environment: Oracle 19.33 and APEX 24.2</h3>
+    <ul class="proof" style="list-style:disc">
+      <li><b>Tested here on Oracle 23.26 and APEX 24.1.</b> 19.33 couldn't be tested: Oracle offers no openly licensed 19c image.</li>
+      <li><b>Only 19c features are used:</b> <code>JSON_TABLE</code> with <code>NESTED PATH</code> (12.2+), <code>MERGE</code>, <code>DECODE</code>, plain <code>CREATE TABLE</code>. No identity, <code>BOOLEAN</code> or <code>IF NOT EXISTS</code>. A scan of every script found no 23ai-only syntax.</li>
+      <li><b>Prove it on 19.33</b> with the read-only smoke test (creates nothing, needs no network). It returned 6 flat rows here; expect the same 6.</li>
+      <li><b>Check on 19c</b> <span class="tag inferred">not tested</span>: HTTPS from the database most likely needs a wallet with the API's certificate chain (none was needed here). Pass <code>p_wallet_path</code> to <code>APEX_WEB_SERVICE.MAKE_REST_REQUEST</code>, or set the instance wallet. TLS 1.3 needs 19.32+; 19.33 qualifies.</li>
+      <li><b>APEX 24.2</b> <span class="tag inferred">not tested</span>: create the two automations in App Builder there (or import an app export). The APEX schema will be <code>APEX_240200</code>.</li>
+    </ul>
+    <details style="margin-top:6px"><summary>The 19c smoke test</summary>
+<pre id="smokeSql">select jt.cart_id, jt.user_id, jt.cart_total, jt.product_id, jt.quantity, jt.line_total
+from   json_table(
+         '{"carts":[' ||
+         '{"id":1,"userId":1,"total":13037.88,"products":[' ||
+           '{"id":162,"quantity":4,"total":119.96},{"id":113,"quantity":3,"total":11999.97},' ||
+           '{"id":122,"quantity":3,"total":899.97},{"id":138,"quantity":2,"total":17.98}]},' ||
+         '{"id":2,"userId":2,"total":139.93,"products":[' ||
+           '{"id":86,"quantity":5,"total":99.95},{"id":104,"quantity":2,"total":39.98}]}]}',
+         '$.carts[*]'
+         columns (cart_id    number path '$.id',
+                  user_id    number path '$.userId',
+                  cart_total number path '$.total',
+                  nested path '$.products[*]'
+                    columns (product_id number path '$.id',
+                             quantity   number path '$.quantity',
+                             line_total number path '$.total'))) jt
+order  by jt.cart_id, jt.product_id;</pre>
+      <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="smokeSql">Copy query</button><span class="small" aria-live="polite" data-copymsg="smokeSql"></span></div>
+    </details>
+  </div>
+</section>
+
 <section id="roles">
-  <h2>6. What a developer can see, and what only a DBA can</h2>
+  <h2>7. What a developer can see, and what only a DBA can</h2>
   <p class="lead">"Developer" here means the app's own schema, <code>{your_schema}</code>, with ordinary privileges only (CREATE SESSION, TABLE, PROCEDURE and JOB) and no DBA role. "DBA" means an account with DBA rights, <code>{dba_user}</code>. Switch roles to see which questions you can answer. The results shown are the lab's real output, shortened. In the queries, replace <code>{…}</code> with your own names.</p>
   <div class="chips" role="group" aria-label="Who is asking">
     <button class="chip" data-role="dev" aria-pressed="true">I'm a developer ({your_schema})</button>
@@ -458,7 +598,7 @@ footer{color:var(--muted);font-size:.8rem}
 </section>
 
 <section id="compare">
-  <h2>7. Your own job vs APEX's job</h2>
+  <h2>8. Your own job vs APEX's job</h2>
   <p class="lead">Both are ordinary <code>DBMS_SCHEDULER</code> jobs. The lab ran an ordinary job, <code>{your_job}</code>, doing the same work every 2 minutes alongside the automation. Pick a row to see why it differs.</p>
   <div class="cmp">
     <div class="card mine"><h3>Your own job</h3><pre>begin
@@ -486,7 +626,7 @@ arguments   : {automation_id}, Y, Y, {app_id},
 </section>
 
 <section id="dba">
-  <h2>8. Briefing for a DBA new to APEX</h2>
+  <h2>9. Briefing for a DBA new to APEX</h2>
   <p class="lead">What to tell a DBA who has never used APEX, and seven read-only queries they can run to see it for themselves. Nothing here needs APEX knowledge or changes anything.</p>
   <div class="card">
     <h3 style="margin:0 0 6px;font-size:1.02rem">In one paragraph, in DBA terms</h3>
@@ -608,7 +748,7 @@ job_queue_processes    4
 </section>
 
 <section id="proof">
-  <h2>9. How it was proven</h2>
+  <h2>10. How it was proven</h2>
   <p class="lead">APEX's package body is wrapped (hidden), so nothing here is taken from the code's internals. Every claim comes from the data dictionary or from watching a run. Each step that changed the lab was approved first, and everything was cleaned up afterwards.</p>
   <div class="card">
     <ol class="proof" id="proofList"></ol>
@@ -644,7 +784,7 @@ end;
 </section>
 
 <section id="evidence">
-  <h2>10. What the lab screens showed</h2>
+  <h2>11. What the lab screens showed</h2>
   <p class="lead">The lab's screenshots, redrawn inside this page so it stays a single offline file. The SQL screens show each query and the real output it returned, as text. The App Builder screens are simplified copies built from the real values. In both, the lab's own names are replaced with the placeholders from the names key. Pick a screen.</p>
   <div class="evgrid">
     <div class="evnav" role="group" aria-label="Lab screens"><p class="ev-g">Database (as DBA)</p><button class="ev-btn" data-evbtn="ev-jobs" aria-pressed="false">The jobs the APEX installer created</button><button class="ev-btn" data-evbtn="ev-allcols" aria-pressed="false">Every column of ORACLE_APEX_AUTOMATIONS</button><button class="ev-btn" data-evbtn="ev-catch" aria-pressed="false">The one-off job, caught live</button><button class="ev-btn" data-evbtn="ev-log" aria-pressed="false">Scheduler log: the check, then the one-off job</button><p class="ev-g">Developer (no DBA)</p><button class="ev-btn" data-evbtn="ev-dev" aria-pressed="false">What a developer can&#x27;t see</button><p class="ev-g">App Builder (developer)</p><button class="ev-btn" data-evbtn="ev-sqlw" aria-pressed="false">SQL Workshop refuses the DBA view</button><button class="ev-btn" data-evbtn="ev-list" aria-pressed="false">The Automations list</button><button class="ev-btn" data-evbtn="ev-settings" aria-pressed="false">An automation waiting for the check</button><button class="ev-btn" data-evbtn="ev-exec" aria-pressed="false">Execution Log: 2, 3, then 1 minute</button><p class="ev-g">Changing the check</p><button class="ev-btn" data-evbtn="ev-i3" aria-pressed="false">Check set to every 3 minutes</button><button class="ev-btn" data-evbtn="ev-i1" aria-pressed="false">Check set to every 1 minute</button><button class="ev-btn" data-evbtn="ev-clean" aria-pressed="false">Restored and cleaned up</button></div>
@@ -813,7 +953,7 @@ LOGGED_UTC   OWNER        JOB_NAME                           OPERATION          
 00:29:05.184 {apex_schema} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
 00:29:05.059 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 
-12 rows selected.</pre></article><article class="ev" id="ev-dev" hidden><h3>What a developer can&#x27;t see <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Connected as {your_schema}: ALL_SCHEDULER_JOBS shows 0 APEX jobs, DBA_SCHEDULER_JOBS gives ORA-00942, and only your own jobs are listed. Used in <a href="#roles">6. Developer vs DBA</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {your_schema} (developer, no DBA role)
+12 rows selected.</pre></article><article class="ev" id="ev-dev" hidden><h3>What a developer can&#x27;t see <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Connected as {your_schema}: ALL_SCHEDULER_JOBS shows 0 APEX jobs, DBA_SCHEDULER_JOBS gives ORA-00942, and only your own jobs are listed. Used in <a href="#roles">7. Developer vs DBA</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {your_schema} (developer, no DBA role)
 == APEX jobs visible in ALL_SCHEDULER_JOBS (expect 0)
 SQL&gt; select count(*) apex_jobs_visible from all_scheduler_jobs where owner = &#x27;{apex_schema}&#x27;;
 
@@ -839,9 +979,9 @@ JOB_NAME             JOB_TYPE         REPEAT_INTERVAL            ENABL STATE
 {your_job}           PLSQL_BLOCK      FREQ=MINUTELY;INTERVAL=2   TRUE  SCHEDULED
 {another_job}        PLSQL_BLOCK                                 FALSE SUCCEEDED
 
-2 rows selected.</pre></article><article class="ev" id="ev-sqlw" hidden><h3>SQL Workshop refuses the DBA view <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Signed in as the developer, the query runs as {your_schema} (top right) and gets ORA-00942. Used in <a href="#roles">6. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>SQL Workshop</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">SQL Commands</div><div class="scr-body"><div class="row" style="justify-content:flex-end;margin:0 0 6px"><span class="small">Schema</span> <span class="scr-input">{your_schema}</span></div><pre class="scr-editor">select owner, job_name, repeat_interval
+2 rows selected.</pre></article><article class="ev" id="ev-sqlw" hidden><h3>SQL Workshop refuses the DBA view <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Signed in as the developer, the query runs as {your_schema} (top right) and gets ORA-00942. Used in <a href="#roles">7. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>SQL Workshop</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">SQL Commands</div><div class="scr-body"><div class="row" style="justify-content:flex-end;margin:0 0 6px"><span class="small">Schema</span> <span class="scr-input">{your_schema}</span></div><pre class="scr-editor">select owner, job_name, repeat_interval
 from   dba_scheduler_jobs
-where  job_name = 'ORACLE_APEX_AUTOMATIONS'</pre><div class="scr-tabs"><b>Results</b><span>Explain</span><span>Describe</span><span>Saved SQL</span><span>History</span></div><p class="scr-err">✗ Error at line 2/8: ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist</p></div></div></article><article class="ev" id="ev-list" hidden><h3>The Automations list <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">A developer&#x27;s view of every automation in the app: type, schedule status, last run and next run. No scheduler job is shown anywhere. Used in <a href="#roles">6. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Name</th><th>Type</th><th>Execute Actions When</th><th>Schedule Status</th><th>Last Run</th><th>Next Run</th></tr></thead><tbody><tr><td class="scr-link">{your_automation}</td><td>Scheduled</td><td>Always</td><td>Active</td><td>01/01/2027 12:35:05 AM</td><td>01/01/2027 12:37:00 AM</td></tr><tr><td class="scr-link">{another_automation}</td><td>On Demand</td><td>Always</td><td>Disabled</td><td>11/18/2026 04:25:31 PM</td><td></td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-settings" hidden><h3>An automation waiting for the check <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Captured during the 3-minute test, just before a check. The automation was due 115 seconds earlier but hadn&#x27;t run: it waits for ORACLE_APEX_AUTOMATIONS. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / {your_automation}</div><div class="scr-body"><h4 class="scr-h">Automation: {your_automation}</h4><dl class="scr-form"><dt>Name</dt><dd><span class="scr-input">{your_automation}</span></dd><dt>Static ID</dt><dd><span class="scr-input">{automation_static_id}</span></dd><dt>Last Execution</dt><dd><b>3 minutes ago</b></dd><dt>Currently Executing</dt><dd><b>No</b></dd><dt>Next Execution Due</dt><dd><b class="scr-hot">115 seconds ago</b></dd><dt>Type</dt><dd><span class="scr-seg">On Demand</span><span class="scr-seg on">Scheduled</span></dd><dt>Schedule Expression</dt><dd><span class="scr-input">FREQ=MINUTELY;INTERVAL=1</span></dd><dt>Schedule Status</dt><dd><span class="scr-seg on">Active</span><span class="scr-seg">Disabled</span></dd><dt>Actions Initiated On</dt><dd><span class="scr-seg">Query</span><span class="scr-seg">Function Body Returning Boolean</span><span class="scr-seg on">Always</span></dd></dl><div class="wrap"><table class="scr-table"><thead><tr><th>Action</th><th>Execution Sequence</th><th>Action Type</th><th>Location</th></tr></thead><tbody><tr><td>Insert run log row</td><td>10</td><td>Execute Code</td><td>Local Database</td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-exec" hidden><h3>Execution Log: 2, 3, then 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The same every-minute automation, run under three settings of the check. The gaps between runs follow the check, not the automation&#x27;s own schedule. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / Execution Log</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Start Timestamp</th><th>Automation</th><th>Status</th><th>Successful Rows</th><th>Error Rows</th><th class="scr-note">Check was every…</th></tr></thead><tbody><tr class="rh1"><td>01/01/2027 01:19:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:18:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:17:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:16:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh3"><td>01/01/2027 01:15:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:12:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:09:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:06:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh2"><td>01/01/2027 01:03:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 01:01:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 00:59:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr></tbody></table></div><p class="small" style="margin:8px 0 0">The last column isn't in APEX; it's added here to show which setting each run happened under. Read from the bottom up: every 2 minutes, then 3, then 1.</p></div></div></article><article class="ev" id="ev-i3" hidden><h3>Check set to every 3 minutes <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The command, the new next check (01:06:05), then the every-minute automation running at 01:06, 01:09 and 01:12. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
+where  job_name = 'ORACLE_APEX_AUTOMATIONS'</pre><div class="scr-tabs"><b>Results</b><span>Explain</span><span>Describe</span><span>Saved SQL</span><span>History</span></div><p class="scr-err">✗ Error at line 2/8: ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist</p></div></div></article><article class="ev" id="ev-list" hidden><h3>The Automations list <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">A developer&#x27;s view of every automation in the app: type, schedule status, last run and next run. No scheduler job is shown anywhere. Used in <a href="#roles">7. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Name</th><th>Type</th><th>Execute Actions When</th><th>Schedule Status</th><th>Last Run</th><th>Next Run</th></tr></thead><tbody><tr><td class="scr-link">{your_automation}</td><td>Scheduled</td><td>Always</td><td>Active</td><td>01/01/2027 12:35:05 AM</td><td>01/01/2027 12:37:00 AM</td></tr><tr><td class="scr-link">{another_automation}</td><td>On Demand</td><td>Always</td><td>Disabled</td><td>11/18/2026 04:25:31 PM</td><td></td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-settings" hidden><h3>An automation waiting for the check <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Captured during the 3-minute test, just before a check. The automation was due 115 seconds earlier but hadn&#x27;t run: it waits for ORACLE_APEX_AUTOMATIONS. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / {your_automation}</div><div class="scr-body"><h4 class="scr-h">Automation: {your_automation}</h4><dl class="scr-form"><dt>Name</dt><dd><span class="scr-input">{your_automation}</span></dd><dt>Static ID</dt><dd><span class="scr-input">{automation_static_id}</span></dd><dt>Last Execution</dt><dd><b>3 minutes ago</b></dd><dt>Currently Executing</dt><dd><b>No</b></dd><dt>Next Execution Due</dt><dd><b class="scr-hot">115 seconds ago</b></dd><dt>Type</dt><dd><span class="scr-seg">On Demand</span><span class="scr-seg on">Scheduled</span></dd><dt>Schedule Expression</dt><dd><span class="scr-input">FREQ=MINUTELY;INTERVAL=1</span></dd><dt>Schedule Status</dt><dd><span class="scr-seg on">Active</span><span class="scr-seg">Disabled</span></dd><dt>Actions Initiated On</dt><dd><span class="scr-seg">Query</span><span class="scr-seg">Function Body Returning Boolean</span><span class="scr-seg on">Always</span></dd></dl><div class="wrap"><table class="scr-table"><thead><tr><th>Action</th><th>Execution Sequence</th><th>Action Type</th><th>Location</th></tr></thead><tbody><tr><td>Insert run log row</td><td>10</td><td>Execute Code</td><td>Local Database</td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-exec" hidden><h3>Execution Log: 2, 3, then 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The same every-minute automation, run under three settings of the check. The gaps between runs follow the check, not the automation&#x27;s own schedule. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / Execution Log</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Start Timestamp</th><th>Automation</th><th>Status</th><th>Successful Rows</th><th>Error Rows</th><th class="scr-note">Check was every…</th></tr></thead><tbody><tr class="rh1"><td>01/01/2027 01:19:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:18:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:17:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:16:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh3"><td>01/01/2027 01:15:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:12:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:09:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:06:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh2"><td>01/01/2027 01:03:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 01:01:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 00:59:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr></tbody></table></div><p class="small" style="margin:8px 0 0">The last column isn't in APEX; it's added here to show which setting each run happened under. Read from the bottom up: every 2 minutes, then 3, then 1.</p></div></div></article><article class="ev" id="ev-i3" hidden><h3>Check set to every 3 minutes <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The command, the new next check (01:06:05), then the every-minute automation running at 01:06, 01:09 and 01:12. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; begin
     dbms_scheduler.set_attribute(
       name      =&gt; &#x27;{apex_schema}.ORACLE_APEX_AUTOMATIONS&#x27;,
@@ -1043,14 +1183,14 @@ ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=2;BYSECOND=5      TRUE  SCHEDULE
 </section>
 
 <section id="quiz">
-  <h2>11. Quiz</h2>
+  <h2>12. Quiz</h2>
   <p class="lead" id="score"></p>
   <div class="card" id="quizBox"></div>
   <div class="row" style="margin-top:10px"><button class="btn ghost" id="quizReset">Reset quiz</button></div>
 </section>
 
 </main>
-<footer>One file, no network calls. Job names, times, counts and outputs come from a local practice lab (Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat) on 2026-12-31, with the lab's own names replaced by placeholders in {braces}. The schedule timeline in section 3 is calculated on the page.</footer>
+<footer>One file, no network calls. Job names, times, counts and outputs come from a local practice lab (Oracle Database Free 26ai, APEX 24.1, ORDS 25.3 in Tomcat) on 2026-12-31, with the lab's own names replaced by placeholders in {braces}. The schedule timeline in section 4 is calculated on the page.</footer>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1276,7 +1416,7 @@ function fDraw(msg){
     autos.map((a, i) => `<tr><td>Automation ${a.n}</td><td>${esc(a.app)} · ${esc(a.ws)}</td>
       <td><select data-f="${i}" aria-label="Schedule of automation ${a.n}">${SCH.map(s => `<option value="${s[0]}"${s[0] === a.sch ? ' selected' : ''}>${s[1]}</option>`).join('')}</select></td>
       <td><button class="chip" data-t="${i}" aria-pressed="${a.on}">${a.on ? 'Active' : 'Disabled'}</button></td>
-      <td class="mono">${!schMin(a.sch) ? 'never (run by API)' : !a.on ? '—' : fmtD(a.due)}</td>
+      <td class="mono">${!schMin(a.sch) ? 'only when code calls it' : !a.on ? '—' : fmtD(a.due)}</td>
       <td>${fLast.includes(a) ? '<b style="color:var(--hot)">due → job created</b>' : fChecks ? 'not due' : '—'}</td>
       <td><button class="btn ghost" data-d="${i}" aria-label="Delete automation ${a.n}">Delete</button></td></tr>`).join('') + '</tbody>';
   $('#fSay').textContent = msg;
@@ -1311,7 +1451,7 @@ function fExplain(k, n, ws){
     sch: ['DBMS_SCHEDULER', 'The database\'s built-in alarm clock and job runner, owned by SYS. APEX set one alarm on it: start ORACLE_APEX_AUTOMATIONS on the calendar FREQ=MINUTELY;INTERVAL=2;BYSECOND=5, which means every 2 minutes at 5 seconds past the minute (00:59:05, 01:01:05, 01:03:05 in the lab). It knows nothing about individual automations. It also runs the one-off jobs the check creates, as background sessions inside the database.'],
     schema: [`${schemaOf(ws)}`, `The schema behind the apps in ${ws}: where your tables live. APEX switches to it before running an automation's actions, so the code works on your tables without a schema prefix. Nothing here is a scheduler job.`],
     disp: ['ORACLE_APEX_AUTOMATIONS', 'A permanent scheduler job in {apex_schema}, created by SYS when APEX was installed. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS with no arguments, so it belongs to no app. Each run reads every automation\'s next-due time from APEX\'s tables, in every app and workspace, and creates a one-off job for each one that\'s due. A run takes a few milliseconds.'],
-    auto: [`Automation ${n}`, a ? `Not a scheduler object: a row in APEX's own tables (APEX_APPL_AUTOMATIONS), created, changed and deleted in App Builder. It holds the schedule (${sch}), the status (${a.on ? 'Active' : 'Disabled'}) and the next due time (${!schMin(a.sch) ? 'none: On Demand automations are started by the APEX_AUTOMATION API, never by the check' : !a.on ? 'none while disabled' : fmtD(a.due)}). Changing it creates no scheduler job.` : ''],
+    auto: [`Automation ${n}`, a ? `Not a scheduler object: a row in APEX's own tables (APEX_APPL_AUTOMATIONS), created, changed and deleted in App Builder. It holds the schedule (${sch}), the status (${a.on ? 'Active' : 'Disabled'}) and the next due time (${!schMin(a.sch) ? 'none: an On Demand automation runs only when code calls APEX_AUTOMATION.EXECUTE (a PL/SQL package, not REST), never by the check' : !a.on ? 'none while disabled' : fmtD(a.due)}). Changing it creates no scheduler job.` : ''],
     job: [`APEX$AUTOMATION_{id_${n}}`, `A one-off scheduler job in {apex_schema}, created by the check for this run only. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({id_${n}}, 'Y', 'Y', app, workspace, null), runs automation ${n}'s actions in its app's schema, then drops itself (auto_drop = TRUE). The next run gets a new job with the same name.`]
   }[k];
   if (T && T[1]) { $('#fWhatT').textContent = T[0]; $('#fWhatP').textContent = T[1]; }
@@ -1350,6 +1490,61 @@ function drawCost(){
   $('#cCost').textContent = `${Math.round(per)} checks a day, using roughly ${r1(per * 0.001)}–${r1(per * 0.02)} seconds of CPU a day.${saved}`;
 }
 $('#cPer').addEventListener('input', drawCost); drawCost();
+/* ---------- 6. pipeline ---------- */
+const RUNS_P = {
+  1: {what: 'First load, products only (carts were added after this run). Everything is new, so 5 inserts.', rows: [
+    ['1', '1 API to staging', '15:01:05.22', '15:01:05.41', 5, '', '', ''],
+    ['1', '2 staging to core', '15:01:05.41', '15:01:05.43', 5, 5, 0, '']]},
+  2: {what: 'Products unchanged in the API, so 0 inserted and 0 updated. Carts loaded for the first time: 2 carts became 6 flat staging rows, then 2 headers and 6 lines.', rows: [
+    ['2', '1 API to staging', '15:05:05.13', '15:05:05.29', 5, '', '', ''],
+    ['2', '1b carts to staging', '15:05:05.29', '15:05:05.42', 6, '', '', ''],
+    ['2', '2 staging to core', '15:05:05.43', '15:05:05.43', 5, 0, 0, ''],
+    ['2', '2b cart headers to core', '15:05:05.43', '15:05:05.46', 2, 2, 0, 0],
+    ['2', '2c cart lines to core', '15:05:05.43', '15:05:05.46', 6, 6, 0, 0]]},
+  3: {what: 'Before this run, core was changed by hand: a wrong price, a wrong quantity and an extra line the API doesn\'t have. The merge fixed exactly those three rows and touched nothing else.', rows: [
+    ['3', '1 API to staging', '15:07:05.13', '15:07:05.26', 5, '', '', ''],
+    ['3', '1b carts to staging', '15:07:05.26', '15:07:05.40', 6, '', '', ''],
+    ['3', '2 staging to core', '15:07:05.40', '15:07:05.40', 5, 0, 1, ''],
+    ['3', '2b cart headers to core', '15:07:05.41', '15:07:05.42', 0, 0, 0, 0],
+    ['3', '2c cart lines to core', '15:07:05.41', '15:07:05.42', 6, 0, 1, 1]]}
+};
+function drawRun(n){
+  document.querySelectorAll('[data-run]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.run === n)));
+  $('#runWhat').textContent = RUNS_P[n].what;
+  $('#runTable').innerHTML = '<thead><tr><th>Load</th><th>Step</th><th>Started</th><th>Ended</th><th>Rows in</th><th>Inserted</th><th>Updated</th><th>Deleted</th></tr></thead><tbody>' +
+    RUNS_P[n].rows.map(r => `<tr class="${/^1/.test(r[1]) ? 'st-stage' : 'st-core'}">${r.map((c, i) => `<td class="${i > 1 ? 'mono' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+document.querySelectorAll('[data-run]').forEach(b => b.onclick = () => drawRun(+b.dataset.run));
+drawRun(1);
+let pDesign = 'safe';
+function drawPipe(){
+  document.querySelectorAll('[data-pd]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pd === pDesign)));
+  const slow = $('#pSlow').checked, risky = pDesign === 'risky', bad = risky && slow;
+  const box = (x, y, w, t, s, cls) => `<g class="node ${cls}"><rect x="${x}" y="${y}" width="${w}" height="52" rx="9"/><text class="t" x="${x + 10}" y="${y + 21}">${t}</text><text class="s" x="${x + 10}" y="${y + 39}">${s}</text></g>`;
+  let h = `<rect class="zone-db" x="180" y="8" width="884" height="284" rx="14"/><text class="lane" x="196" y="28">Inside the database · {your_schema}</text>`;
+  h += box(14, 110, 156, 'DummyJSON API', 'products, nested carts', 'o-ords');
+  h += box(200, 44, 240, 'Automation 1 · Scheduled', risky ? 'daily 02:00' : 'daily 02:00 · then starts 2', 'o-apx');
+  h += `<text class="note" x="240" y="116">10 products → staging</text><text class="note" x="240" y="132">20 carts → staging (flattened)</text>${risky ? '' : '<text class="note" x="240" y="148">30 apex_automation.execute(2)</text>'}`;
+  h += box(470, 44, 190, 'PRODUCT_STAGE', 'append-only, by load_id', 'o-you');
+  h += box(470, 110, 190, 'CART_STAGE', 'flat: 1 row per line', 'o-you');
+  h += box(200, 196, 240, 'Automation 2 · ' + (risky ? 'Scheduled' : 'On Demand'), risky ? 'daily 02:30, on its own' : 'only when 1 calls it', 'o-apx' + (bad ? ' bad' : ''));
+  h += box(700, 44, 170, 'PRODUCT_CORE', 'changes only', 'o-you');
+  h += box(700, 140, 170, 'CART_HEADER', 'master', 'o-you');
+  h += box(890, 196, 160, 'CART_LINE', 'detail', 'o-you');
+  h += `<path class="edge" d="M170 136 L200 80"/><path class="edge" d="M440 70 L470 70"/><path class="edge" d="M440 90 C 455 90, 455 136, 470 136"/>`;
+  h += risky ? `<path class="edge ${bad ? 'hot' : ''}" stroke-dasharray="5 4" d="M222 100 L222 196"/><text class="note" x="240" y="176">${bad ? 'not linked: starts 02:30 anyway' : 'not linked: only the clock'}</text>`
+             : `<path class="edge hot" d="M222 100 L222 196"/><text class="note" x="240" y="176">starts only after 10 and 20 succeed</text>`;
+  h += `<path class="edge" d="M660 70 L700 70"/><path class="edge" d="M660 136 L700 166"/><path class="edge" d="M440 222 C 560 222, 600 166, 700 166"/><path class="edge" d="M785 192 C 785 222, 850 222, 890 222"/>`;
+  h += `<text class="note" x="700" y="128">header first…</text><text class="note" x="890" y="268">…then lines</text>`;
+  $('#pipeSvg').innerHTML = h;
+  $('#pOut').textContent = !risky
+    ? (slow ? 'Safe, even with a slow API: Automation 1 spends 40 minutes loading staging, and only then runs action 30, which starts Automation 2. The merge always sees tonight\'s data. If the API fails, action 20 stops the run and the merge never starts.' : 'Safe: Automation 2 has no schedule, so the 2-minute check never starts it. Automation 1\'s last action starts it, after staging is loaded. Seen in the lab: Automation 2 logged IS_JOB = No, because it ran inside Automation 1\'s run.')
+    : (slow ? 'Problem: the 02:30 merge starts while staging is still loading at 02:40. It merges yesterday\'s rows (or a half-loaded batch), and tonight\'s data waits until tomorrow. Nothing links the two automations except the clock.' : 'Works only while the API always finishes within 30 minutes. The two automations are linked only by the clock. Tick "The API is slow" to see what goes wrong.');
+}
+document.querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { pDesign = b.dataset.pd; drawPipe(); });
+$('#pSlow').addEventListener('change', drawPipe);
+drawPipe();
+
 
 
 /* ---------- 4. roles ---------- */
@@ -1445,6 +1640,8 @@ const QUIZ = [
   {q:'A DBA changes ORACLE_APEX_AUTOMATIONS to every 3 minutes. Your automation is due every minute. How often does it run?', o:['Still every minute','Every 3 minutes','Every 2 minutes'], a:1, w:'Tested: it ran at 01:06:05, 01:09:05 and 01:12:05. The check is the fastest any automation can run, and the change applies to every automation on the database.'},
   {q:'Your automation is set FREQ=DAILY;BYHOUR=2;BYMINUTE=0. When does it run?', o:['Exactly 02:00:00','At the first 2-minute check after 02:00, for example 02:00:05 or 02:01:05, then next at the same time tomorrow','Every 2 minutes after 02:00'], a:1, w:'Inferred from the minute tests: a due automation always ran at the first check after its due time, then got its next due time. For a daily schedule that means a start within about 2 minutes of 02:00, once a day.'},
   {q:'You have 10 scheduled automations across two workspaces. How many scheduler jobs run the checks?', o:['10','2, one per workspace','1: ORACLE_APEX_AUTOMATIONS, which starts a one-off job for each automation that is due'], a:2, w:'The check job takes no arguments and belongs to no app, and there is only one. Each run reads every automation and creates APEX$AUTOMATION_{automation_id} for each one due.'},
+  {q:'Automation 1 loads staging from an API; Automation 2 merges staging into core. How do you make sure 2 never runs before 1 has finished?', o:['Schedule 2 thirty minutes after 1','Make 2 On Demand and start it with APEX_AUTOMATION.EXECUTE as the last action of 1','Run both every minute'], a:1, w:'Tested in the lab: with 2 On Demand, only 1\'s last action starts it, after its staging actions succeed ("stop execution on error"). APEX even logged 2 with IS_JOB = No, because it ran inside 1\'s run. Two schedules are linked only by the clock.'},
+  {q:'The API returns 2 carts: one with 4 products, one with 2. How many rows land in the flat CART_STAGE table, and how many in CART_HEADER?', o:['2 and 2','6 and 2','6 and 6'], a:1, w:'Seen in the lab: JSON_TABLE with NESTED PATH makes one staging row per line (6), repeating the header values; the merge then keeps one CART_HEADER row per cart (2) and 6 CART_LINE rows.'},
   {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to {apex_schema}.'}
 ];
 let right = 0, answered = 0;
