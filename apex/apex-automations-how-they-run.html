@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-W0rNoKG7re7QTt/LYLxebrFGjZ5FqPlSWEGgVPyVwic='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-a2KcLMeMfiQ/YwB4J024TyvQanmI6tdVj/mvjIHeHGw='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -194,6 +194,7 @@ ol.proof li{padding-left:4px}
 @media (max-width:560px){.fkey dl{grid-template-columns:minmax(0,1fr)}}
 
 #fanSvg{min-width:900px}
+.cap{font:600 11.5px var(--sans);fill:var(--fg);opacity:.8}
 .zone-db{fill:none;stroke:var(--line);stroke-width:1.5}
 .zone{fill:var(--chip);stroke:var(--line);stroke-width:1;opacity:.9}
 .zone-ws{fill:var(--bg);stroke:var(--line);stroke-dasharray:4 3}
@@ -300,8 +301,8 @@ footer{color:var(--muted);font-size:.8rem}
       <span class="lg-you"><b>Your automations</b></span>
       <span style="color:var(--hot)"><b>Due at this check</b></span>
     </div>
-    <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p id="fWhatP" style="margin:0">Click any box in the picture for what it is. The key below covers all of them.</p></div>
-    <details class="fkey" open><summary><b>Key: the zones, the boxes and the lines</b></summary>
+    <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p id="fWhatP" style="margin:0">Each zone says who owns it. Click any box for what it does, or open "More detail" below for everything at once.</p></div>
+    <details class="fkey"><summary><b>More detail on each zone, box and line</b></summary>
       <dl>
         <dt>Outer boxes</dt><dd>Where things live. Everything is inside the database: the scheduler (owned by SYS), APEX's own schema {apex_schema} (the check, the automation settings, the jobs it creates), and your app schemas, where the automation's code runs. ORDS and the browser are not involved in a run.</dd>
         <dt><span class="lg-sch">DBMS_SCHEDULER</span></dt><dd>The database's alarm clock. APEX set one alarm on it: every 2 minutes, at 5 seconds past the minute, start ORACLE_APEX_AUTOMATIONS. "Alarm every 2 min :05" means exactly that: 00:59:05, 01:01:05, 01:03:05…</dd>
@@ -1232,13 +1233,13 @@ function fDraw(msg){
   const svg = document.getElementById('fanSvg');
   svg.setAttribute('viewBox', `0 0 ${W} ${bottom + 30}`);
   let h = `<rect class="zone-db" x="8" y="8" width="${W - 16}" height="${bottom + 14}" rx="16"/><text class="lane" x="24" y="30">Oracle Database · inside one PDB · no browser, no ORDS</text>`;
-  h += `<rect class="zone" x="22" y="44" width="170" height="${bottom - 30}" rx="12"/><text class="lane" x="34" y="64">Scheduler · SYS</text>`;
-  h += `<rect class="zone" x="204" y="44" width="680" height="${bottom - 30}" rx="12"/><text class="lane" x="216" y="64">{apex_schema} · APEX's own schema</text>`;
-  h += `<rect class="zone" x="896" y="44" width="164" height="${bottom - 30}" rx="12"/><text class="lane" x="906" y="64">Your app schemas</text><text class="note" x="906" y="82">where the code runs</text>`;
+  h += `<rect class="zone" x="22" y="44" width="170" height="${bottom - 30}" rx="12"/><text class="lane" x="34" y="64">Scheduler</text><text class="cap" x="34" y="82">owner: SYS</text><text class="cap" x="34" y="97">built-in alarm clock</text>`;
+  h += `<rect class="zone" x="204" y="44" width="680" height="${bottom - 30}" rx="12"/><text class="lane" x="216" y="64">APEX's own schema</text><text class="cap" x="216" y="82">owner: {apex_schema}</text><text class="cap" x="216" y="97">installed with APEX</text>`;
+  h += `<rect class="zone" x="896" y="44" width="164" height="${bottom - 30}" rx="12"/><text class="lane" x="906" y="64">Your app schemas</text><text class="cap" x="906" y="82">owner: your app</text><text class="cap" x="906" y="97">code runs here</text>`;
   h += `<text class="note" x="446" y="90">automation settings (APEX tables)</text><text class="note" x="664" y="90">jobs it creates</text>`;
-  h += `<g class="node o-sch" data-k="sch" tabindex="0" role="button" aria-label="What is DBMS_SCHEDULER?"><rect x="30" y="${mid}" width="154" height="56" rx="10"/><text class="t" x="40" y="${mid + 24}">DBMS_SCHEDULER</text><text class="s" x="40" y="${mid + 42}">alarm every 2 min :05</text></g>`;
+  h += `<g class="node o-sch" data-k="sch" tabindex="0" role="button" aria-label="What is DBMS_SCHEDULER?"><rect x="30" y="${mid}" width="154" height="56" rx="10"/><text class="t" x="40" y="${mid + 24}">DBMS_SCHEDULER</text><text class="s" x="40" y="${mid + 42}">alarm every 2 min :05</text></g><text class="note" x="32" y="${mid + 76}">starts the check</text><text class="note" x="32" y="${mid + 91}">every 2 minutes</text>`;
   h += `<path class="edge" d="M184 ${mid + 28} L214 ${mid + 28}"/>`;
-  h += `<g class="node o-apx${fChecks ? ' lit' : ''}" data-k="disp" tabindex="0" role="button" aria-label="What is ORACLE_APEX_AUTOMATIONS?"><rect x="214" y="${mid}" width="220" height="56" rx="10"/><text class="t" x="224" y="${mid + 24}">ORACLE_APEX_AUTOMATIONS</text><text class="s" x="224" y="${mid + 42}">checks: ${fChecks}</text></g>`;
+  h += `<g class="node o-apx${fChecks ? ' lit' : ''}" data-k="disp" tabindex="0" role="button" aria-label="What is ORACLE_APEX_AUTOMATIONS?"><rect x="214" y="${mid}" width="220" height="56" rx="10"/><text class="t" x="224" y="${mid + 24}">ORACLE_APEX_AUTOMATIONS</text><text class="s" x="224" y="${mid + 42}">checks: ${fChecks}</text></g><text class="note" x="216" y="${mid + 76}">one job serves every automation,</text><text class="note" x="216" y="${mid + 91}">in every app and workspace</text>`;
   gpos.forEach(g => { h += `<rect class="zone-ws" x="444" y="${g.y0}" width="212" height="${g.y1 - g.y0}" rx="9"/><text class="lane" x="452" y="${g.y0 + 15}">${esc(g.ws)}</text>`; });
   const schemaY = {};
   gpos.forEach(g => { schemaY[g.ws] = (g.y0 + g.y1) / 2 - 20; });
