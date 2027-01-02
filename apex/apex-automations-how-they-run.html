@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-DJj/lVfsSnooOX/d8L1ut8YlIurcd4go13IWGXVmQ8c='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-hTmidY87hI0JeqileMKVA1QsxMFCSykSN/TTd/KcbD8='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -252,6 +252,15 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .bad-cell{background:var(--bad-soft)}
 .ok-cell{background:var(--ok-soft)}
 #miniSvg{min-width:940px}
+.o-ora rect{stroke:var(--muted)}
+.lg-ora{color:var(--muted)}
+.dbc{fill:none;stroke:var(--line);stroke-width:1.5}
+.dbg{fill:var(--panel);stroke:var(--line);stroke-dasharray:3 3}
+.dbj{fill:var(--sch)!important;font-weight:600}
+.dbv-none{opacity:.18}
+.dbv-part rect{stroke-dasharray:5 3}
+.dbv-part{opacity:.7}
+#dbSvg{min-width:900px}
 .zmore{cursor:pointer}
 .zmore:focus{outline:none}
 .zmore-hit{fill:transparent}
@@ -347,6 +356,43 @@ footer{color:var(--muted);font-size:.8rem}
     </div>
     <div class="card detail" id="mapDetail" aria-live="polite"></div>
   </div>
+  <div class="card" id="dbView" style="margin-top:12px">
+    <h3 style="margin:0 0 4px">Zoom out: the whole database from above</h3>
+    <p class="small" style="margin:0 0 8px">The lab's database as it really is, top down: the instance's shared processes, the containers, and the schemas inside the one the lab uses. Each schema shows how many scheduler jobs it owns. Pick who is looking to see what they can see, and click any box.</p>
+    <div class="row" role="group" aria-label="Who is looking" style="margin:0 0 8px">
+      <span class="small"><b>Who is looking:</b></span>
+      <button class="chip" data-who="all" aria-pressed="true">Everything</button>
+      <button class="chip" data-who="pdba" aria-pressed="false">DBA in the PDB</button>
+      <button class="chip" data-who="cdba" aria-pressed="false">DBA in the root</button>
+      <button class="chip" data-who="dev" aria-pressed="false">Developer ({your_schema})</button>
+    </div>
+    <div class="map" style="padding:0"><svg id="dbSvg" viewBox="0 0 1000 636" role="group" aria-label="Top-down view of the whole database"></svg></div>
+    <div class="legend">
+      <span class="lg-ora"><b>Oracle's own</b></span>
+      <span class="lg-apx"><b>APEX</b></span>
+      <span class="lg-ords"><b>ORDS</b></span>
+      <span class="lg-you"><b>Yours</b></span>
+      <span class="lg-sch"><b>Scheduler processes</b></span>
+    </div>
+    <div class="say" id="dbSay" aria-live="polite"></div>
+    <div class="card detail" id="dbDetail" style="margin-top:10px" aria-live="polite"></div>
+    <details style="margin-top:10px"><summary class="small">The queries, and what's tested</summary>
+      <p class="small">Read-only, as SYSTEM: in the PDB (schemas, objects, jobs, who may create jobs) and in the root (containers, jobs per container, the scheduler processes). The numbers are the lab's and will differ on yours. SYS's count in the PDB moves between 23 and 26: three maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open. <span class="tag tested">tested</span> What a developer sees: <code>ALL_SCHEDULER_JOBS</code> showed them 0 APEX jobs, and <code>DBA_SCHEDULER_JOBS</code> gave ORA-00942 (section 7) <span class="tag tested">tested</span>.</p>
+      <pre>-- in the PDB
+select u.username, u.oracle_maintained, u.account_status,
+       (select count(*) from dba_objects o where o.owner = u.username) objects,
+       (select count(*) from dba_scheduler_jobs j where j.owner = u.username) jobs
+from   dba_users u order by u.oracle_maintained desc, u.username;
+
+-- in the root (CDB$ROOT), as a common user
+select c.name container, j.owner, count(*) jobs
+from   cdb_scheduler_jobs j join v$containers c on c.con_id = j.con_id
+group  by c.name, j.owner;
+
+select pname, count(*) from v$process
+where  pname = 'CJQ0' or pname like 'J0%' group by pname;</pre>
+    </details>
+  </div>
   <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: one runner, whose jobs it runs</b> (click to open)</summary>
     <p style="margin-top:10px">The <span class="lg-sch"><b>scheduler</b></span> is not an APEX thing. It is the database's own job runner, owned by SYS, and it runs <b>every owner's jobs</b>: Oracle's housekeeping, APEX's jobs, ORDS's job and any job you create. APEX's automations check is just one job among them.</p>
     <dl>
@@ -376,11 +422,11 @@ scheduler.scheduleAtFixedRate(apexCheck, 0, 2, TimeUnit.MINUTES);         // pie
 // the tasks it now holds                                                 // piece 1: like the rows in DBA_SCHEDULER_JOBS</pre>
     <p class="small" style="margin:6px 0 0">One difference: a Java scheduler forgets its tasks when the program stops. Oracle keeps its jobs in tables, so they survive a restart, and <code>CJQ0</code> picks them up again when the database opens.</p>
     <h3 style="margin:14px 0 6px">Jobs in the lab's database, by owner</h3>
-    <p style="margin:0 0 6px">These are <b>owners</b>, not parts of the scheduler. Each job lives in its owner's schema; the scheduler only starts it when it's due. SYS shows up twice for two different reasons: SYS owns the scheduler itself, and SYS also owns 26 of the jobs.</p>
+    <p style="margin:0 0 6px">These are <b>owners</b>, not parts of the scheduler. Each job lives in its owner's schema; the scheduler only starts it when it's due. SYS shows up twice for two different reasons: SYS owns the scheduler itself, and SYS also owns 23 to 26 of the jobs.</p>
     <div class="wrap"><table>
       <thead><tr><th>Owner</th><th>Jobs</th><th>Enabled</th><th>What they are</th></tr></thead>
       <tbody>
-        <tr><td><code>SYS</code></td><td>26</td><td>15</td><td>Oracle's own housekeeping, installed with the database</td></tr>
+        <tr><td><code>SYS</code></td><td>26</td><td>15</td><td>Oracle's own housekeeping, installed with the database. 23 are permanent; 3 maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open, as one was at this check.</td></tr>
         <tr><td><code>{apex_schema}</code></td><td>18</td><td>12</td><td>APEX's jobs, including <code>ORACLE_APEX_AUTOMATIONS</code> (section 2)</td></tr>
         <tr><td><code>ORDS_METADATA</code></td><td>1</td><td>1</td><td>ORDS's own cleanup job</td></tr>
         <tr><td>your schemas</td><td>2</td><td>0</td><td>Jobs made earlier in the lab with <code>DBMS_SCHEDULER.CREATE_JOB</code> (section 8), now switched off or finished</td></tr>
@@ -1382,7 +1428,7 @@ const NODES = [
   {id:'table', x:512, y:222, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'Automation settings', s:'interval, next run', o:'apx',
    what:'APEX keeps each automation\'s interval, status, last run and next run in its own tables. Developers read them through the view APEX_APPL_AUTOMATIONS.', own:'{apex_schema}', see:'Developers (APEX_APPL_AUTOMATIONS) and DBAs', ev:'tested'},
   {id:'sched', x:30, y:392, w:180, lives:'Inside the database, owned by SYS', t:'DB scheduler', s:'DBMS_SCHEDULER', o:'sch',
-   what:'The database\'s own job runner: the package DBMS_SCHEDULER, a coordinator process (CJQ0) and job slaves (J000, J001…). It runs every owner\'s jobs, not just APEX\'s: in the lab 26 SYS housekeeping jobs, 18 APEX jobs, 1 ORDS job and your own. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database. Open "What else it runs" below the map for examples.', own:'SYS', see:'DBAs', ev:'tested'},
+   what:'The database\'s own job runner: the package DBMS_SCHEDULER, a coordinator process (CJQ0) and job slaves (J000, J001…). It runs every owner\'s jobs, not just APEX\'s: in the lab 23 to 26 SYS housekeeping jobs, 18 APEX jobs, 1 ORDS job and your own. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database. Open "Whose jobs it runs" below the map for examples.', own:'SYS', see:'DBAs', ev:'tested'},
   {id:'disp', x:244, y:392, w:256, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
    what:'The one permanent job for all automations, created by the APEX installer. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS, which reads which automations are due. In the lab each check took about 0.014 s, with 0 failures in over 2,000 runs.', own:'{apex_schema} (created by SYS)', see:'DBAs only. ALL_SCHEDULER_JOBS shows a developer 0 APEX jobs.', ev:'tested'},
   {id:'oneoff', x:512, y:392, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'APEX$AUTOMATION_{automation_id}', s:'one-off, auto-drop', o:'apx',
@@ -1407,7 +1453,7 @@ function drawMap(lit){
   h += `<rect class="zone" x="792" y="180" width="188" height="288" rx="10"/><text class="lane" x="802" y="198">Your app schema</text>`;
   h += `<g class="zmore" id="schedZoneMore" tabindex="0" role="button" aria-label="Open: whose jobs the scheduler runs"><rect class="zmore-hit" x="24" y="208" width="192" height="172" rx="8"/>`
      + `<text class="note" x="32" y="228">One runner. Whose jobs it runs:</text>`
-     + `<text class="zl" x="32" y="250">· 26 owned by SYS</text>`
+     + `<text class="zl" x="32" y="250">· 23–26 owned by SYS</text>`
      + `<text class="zl zsub" x="44" y="264">(Oracle housekeeping)</text>`
      + `<text class="zl" x="32" y="284">· 18 owned by {apex_schema}</text>`
      + `<text class="zl" x="32" y="302">· 1 owned by ORDS_METADATA</text>`
@@ -1444,6 +1490,83 @@ const openSched = () => { const d = $('#schedMore'); d.open = true; d.scrollInto
 $('#mapSvg').addEventListener('click', e => { if (e.target.closest('#schedZoneMore')) { openSched(); return; } const g = e.target.closest('.node'); if (g) showNode(g.dataset.id); });
 $('#mapSvg').addEventListener('keydown', e => { if (e.target.closest('#schedZoneMore') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSched(); return; } const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showNode(g.dataset.id); } });
 showNode('disp');
+
+/* ---------- 1b. whole database, top down ---------- */
+/* see: which viewer can see the box. full = sees it all, part = sees some of it, (absent) = nothing */
+const DBN = [
+  {id:'cjq', x:40, y:62, w:176, h:36, o:'sch', t:'CJQ0', s:'job coordinator',
+   what:'A background process of the instance. It watches the clock and, when a job is due in any container, hands it to a worker.', where:'The instance: memory and processes, shared by every container', jobs:'Owns none: it starts other owners\' jobs', login:'Nobody logs in. It starts and stops with the database.', see:{all:1, pdba:1, cdba:1}},
+  {id:'jnn', x:228, y:62, w:250, h:36, o:'sch', t:'J000, J001, J002…', s:'job workers · up to 4',
+   what:'Worker processes that run the jobs. job_queue_processes caps how many run at once: 4 in the lab. At the check, 3 were up (J000 to J002). Each runs a job as that job\'s owner, in that job\'s container.', where:'The instance, shared by every container', jobs:'Owns none', login:'Nobody logs in', see:{all:1, pdba:1, cdba:1}},
+  {id:'root', x:34, y:176, w:178, h:66, o:'ora', t:'SYS (in the root)', s:'CDB\'s own dictionary', j:'22 jobs',
+   what:'The root container holds Oracle\'s own dictionary for the whole CDB. No application data lives here. Its 22 SYS jobs are housekeeping for the root itself.', where:'CDB$ROOT', jobs:'22, all owned by SYS', login:'Common users such as SYS and SYSTEM, connected to the root', see:{all:1, cdba:1}},
+  {id:'seed', x:34, y:404, w:178, h:56, o:'ora', t:'PDB$SEED', s:'template, read-only',
+   what:'A read-only template. A new PDB is a copy of it. Nothing runs here.', where:'Its own container', jobs:'None run: it is read-only', login:'Nobody', see:{all:1, cdba:1}},
+  {id:'sys', x:246, y:198, w:212, h:72, o:'ora', t:'SYS', s:'dictionary · DBMS_SCHEDULER', j:'23 jobs (26 in a window)',
+   what:'The PDB\'s copy of the data dictionary. It owns the scheduler\'s parts: the table SCHEDULER$_JOB (the job list), the package DBMS_SCHEDULER, and the views DBA_, ALL_ and USER_SCHEDULER_JOBS. It also owns this PDB\'s housekeeping jobs, such as PURGE_LOG and the CLEANUP_ jobs.', where:'FREEPDB1', jobs:'23 permanent; 26 while a maintenance window runs', login:'DBAs only (SYSDBA)', see:{all:1, pdba:1, cdba:1, dev:'part'}, devNote:'A developer can use the views ALL_SCHEDULER_JOBS and USER_SCHEDULER_JOBS (owned by SYS), but they show only the developer\'s own jobs.'},
+  {id:'system', x:246, y:282, w:212, h:68, o:'ora', t:'SYSTEM', s:'DBA account', j:'0 jobs',
+   what:'The everyday DBA account. The lab\'s DBA queries ran as SYSTEM.', where:'FREEPDB1 (a common user: it exists in every container)', jobs:'0', login:'DBAs', see:{all:1, pdba:1, cdba:1}},
+  {id:'more', x:246, y:362, w:212, h:68, o:'ora', t:'32 more', s:'XDB, DBSNMP, …', j:'0 jobs',
+   what:'Other accounts Oracle installs for its own features, most of them locked. None of them owned a job in the lab.', where:'FREEPDB1', jobs:'0', login:'Mostly locked', see:{all:1, pdba:1, cdba:1}},
+  {id:'apex', x:488, y:198, w:212, h:72, o:'apx', t:'{apex_schema}', s:'APEX engine · 3,873 objects', j:'18 jobs',
+   what:'APEX itself: its packages, the tables that hold every app, automation setting and log, and its 18 jobs, including ORACLE_APEX_AUTOMATIONS and the one-off APEX$AUTOMATION_{id} jobs it creates. The account is locked: nobody logs in as it.', where:'FREEPDB1 (APEX_240100 in the lab)', jobs:'18, 12 enabled', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1, dev:'part'}, devNote:'A developer sees their own workspace\'s automations and runs through the views APEX_APPL_AUTOMATIONS and APEX_AUTOMATION_LOG, or in App Builder. They do not see APEX\'s jobs.'},
+  {id:'apu', x:488, y:282, w:212, h:68, o:'apx', t:'APEX_PUBLIC_USER', s:'login ORDS uses for APEX', j:'0 objects',
+   what:'The account ORDS logs in as to serve APEX pages. It owns nothing; it is just a door.', where:'FREEPDB1', jobs:'0', login:'ORDS, through its connection pool', see:{all:1, pdba:1, cdba:1}},
+  {id:'ff', x:488, y:362, w:212, h:68, o:'apx', t:'FLOWS_FILES', s:'uploaded files', j:'0 jobs',
+   what:'Where APEX keeps files uploaded through apps. Locked.', where:'FREEPDB1', jobs:'0', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1}},
+  {id:'apr', x:488, y:442, w:212, h:68, o:'apx', t:'APEX_PUBLIC_ROUTER', s:'APEX web routing', j:'0 objects',
+   what:'Another login account APEX uses for web requests. It owns nothing.', where:'FREEPDB1', jobs:'0', login:'ORDS', see:{all:1, pdba:1, cdba:1}},
+  {id:'ordsm', x:730, y:198, w:216, h:68, o:'ords', t:'ORDS_METADATA', s:'ORDS\'s own tables', j:'1 job',
+   what:'ORDS\'s settings and REST definitions, and its one job, ORDS_HOUSEKEEPING_JOB (hourly). The job runs inside the database, not in Tomcat.', where:'FREEPDB1', jobs:'1', login:'Not used for logins', see:{all:1, pdba:1, cdba:1}},
+  {id:'ordsp', x:730, y:276, w:216, h:68, o:'ords', t:'ORDS_PUBLIC_USER', s:'ORDS\'s pool login', j:'0 objects',
+   what:'The account ORDS itself connects as, before switching to APEX_PUBLIC_USER or a REST-enabled schema. It owns nothing.', where:'FREEPDB1', jobs:'0', login:'ORDS in Tomcat', see:{all:1, pdba:1, cdba:1}},
+  {id:'you', x:730, y:392, w:216, h:72, o:'you', t:'{your_schema}', s:'your tables · your code runs', j:'jobs you create',
+   what:'Your app\'s schema. Your tables live here, and an automation\'s code runs here (APEX switches to this schema). A job you create with DBMS_SCHEDULER.CREATE_JOB is owned by this schema, if it has the CREATE JOB privilege.', where:'FREEPDB1', jobs:'Whatever you create (the lab\'s: 1)', login:'You, the developer', see:{all:1, pdba:1, cdba:1, dev:1}, devNote:'A developer logged in here sees everything in this schema, including its own jobs in USER_SCHEDULER_JOBS.'},
+  {id:'others', x:730, y:476, w:216, h:68, o:'you', t:'other schemas', s:'other apps, PDBADMIN', j:'1 job',
+   what:'Other application schemas in the lab (6 more) and PDBADMIN, the PDB\'s admin account created with it. One of them owns a switched-off test job.', where:'FREEPDB1', jobs:'1 (switched off)', login:'Their owners', see:{all:1, pdba:1, cdba:1}}
+];
+const DB_SAY = {
+  all: 'Everything in the lab\'s database. The scheduler processes at the top belong to the instance, not to any schema; they run every container\'s jobs.',
+  pdba: 'A DBA connected to FREEPDB1 (like SYSTEM in the lab) sees every schema and every job in this PDB through DBA_SCHEDULER_JOBS, and the shared processes in V$PROCESS, but not the root\'s 22 jobs.',
+  cdba: 'A DBA connected to the root as a common user sees every container: CDB_SCHEDULER_JOBS listed 22 root jobs and all of FREEPDB1\'s, and V$PROCESS shows CJQ0 and the workers.',
+  dev: 'A developer logged in as {your_schema} sees their own schema fully, their own jobs, and their automations through APEX views. Everything else is hidden: ALL_SCHEDULER_JOBS showed 0 APEX jobs, and DBA_SCHEDULER_JOBS gives ORA-00942.'
+};
+let dbWho = 'all', dbPick = 'apex';
+function dbVis(n){ const v = n.see[dbWho]; return v === 1 ? 'full' : v === 'part' ? 'part' : 'none'; }
+function drawDb(){
+  let h = `<rect class="zone-db" x="8" y="8" width="984" height="620" rx="16"/><text class="lane" x="24" y="28">Database server · one Oracle instance</text>`;
+  h += `<rect class="zone" x="20" y="38" width="960" height="70" rx="10"/><text class="lane" x="30" y="54">Instance: memory and background processes, shared by every container</text>`;
+  h += `<text class="note" x="494" y="84">They run every container's jobs, for every owner.</text>`;
+  h += `<rect class="zone" x="20" y="120" width="960" height="500" rx="12"/><text class="lane" x="30" y="138">Container database FREE (CDB)</text>`;
+  h += `<rect class="zone dbc" x="28" y="148" width="190" height="236" rx="10"/><text class="lane" x="38" y="166">CDB$ROOT</text><text class="note" x="38" y="270">Oracle's own, for the</text><text class="note" x="38" y="286">whole CDB. No app data.</text>`;
+  h += `<rect class="zone dbc" x="28" y="394" width="190" height="82" rx="10"/>`;
+  h += `<rect class="zone dbc" x="230" y="148" width="742" height="464" rx="10"/><text class="lane" x="240" y="166">FREEPDB1 · the pluggable database the lab uses</text>`;
+  h += `<rect class="zone dbg" x="238" y="174" width="228" height="430" rx="8"/><text class="lane" x="246" y="190">Oracle's own · 34 schemas</text>`;
+  h += `<rect class="zone dbg" x="478" y="174" width="232" height="430" rx="8"/><text class="lane" x="488" y="190">APEX · 4 schemas</text>`;
+  h += `<rect class="zone dbg" x="720" y="174" width="244" height="180" rx="8"/><text class="lane" x="730" y="190">ORDS · 2 schemas</text>`;
+  h += `<rect class="zone dbg" x="720" y="366" width="244" height="238" rx="8"/><text class="lane" x="730" y="382">Yours · 8 schemas in the lab</text>`;
+  h += `<text class="note" x="246" y="456">Job list: table SCHEDULER$_JOB,</text><text class="note" x="246" y="472">package DBMS_SCHEDULER and the</text><text class="note" x="246" y="488">*_SCHEDULER_JOBS views: all SYS's.</text>`;
+  h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in {apex_schema}.</text>`;
+  DBN.forEach(n => {
+    const v = dbVis(n), j = n.j ? `<text class="s dbj" x="${n.x + 12}" y="${n.y + 60}">⚙ ${esc(n.j)}</text>` : '';
+    h += `<g class="node o-${n.o} dbv-${v}${n.id === dbPick ? ' picked' : ''}" data-db="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}${v === 'none' ? ' (hidden from this viewer)' : ''}">
+      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>
+      <text class="t" x="${n.x + 12}" y="${n.y + (n.h > 40 ? 22 : 16)}">${esc(n.t)}</text>
+      <text class="s" x="${n.x + 12}" y="${n.y + (n.h > 40 ? 40 : 30)}">${esc(n.s)}</text>${j}</g>`;
+  });
+  $('#dbSvg').innerHTML = h;
+  $('#dbSay').textContent = DB_SAY[dbWho];
+  const n = DBN.find(x => x.id === dbPick), v = dbVis(n);
+  const vis = {full: 'Yes', part: 'Partly', none: 'No'}[v];
+  $('#dbDetail').innerHTML = `<h3>${esc(n.t)}</h3><p>${esc(n.what)}</p>
+    <dl><dt>Lives in</dt><dd>${esc(n.where)}</dd><dt>Scheduler jobs</dt><dd>${esc(n.jobs)}</dd><dt>Who logs in</dt><dd>${esc(n.login)}</dd>
+    <dt>Can this viewer see it?</dt><dd>${vis}${n.devNote && dbWho === 'dev' ? ' · ' + esc(n.devNote) : ''}</dd></dl>`;
+}
+document.querySelectorAll('#dbView [data-who]').forEach(b => b.addEventListener('click', () => {
+  dbWho = b.dataset.who; document.querySelectorAll('#dbView [data-who]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDb(); }));
+$('#dbSvg').addEventListener('click', e => { const g = e.target.closest('[data-db]'); if (g) { dbPick = g.dataset.db; drawDb(); } });
+$('#dbSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-db]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dbPick = g.dataset.db; drawDb(); } });
+drawDb();
 
 /* ---------- 2. player ---------- */
 const DISP = '{apex_schema}.ORACLE_APEX_AUTOMATIONS  SCHEDULED';
