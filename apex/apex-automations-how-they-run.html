@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-K1rMyl7nvS53T+XtOeewW8/2Gxblgx5HhjnLfVnmlg4='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-DJj/lVfsSnooOX/d8L1ut8YlIurcd4go13IWGXVmQ8c='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -256,7 +256,8 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .zmore:focus{outline:none}
 .zmore-hit{fill:transparent}
 .zmore:hover .zmore-hit,.zmore:focus .zmore-hit{fill:var(--a-soft)}
-.zl{font:11.5px var(--mono);fill:var(--fg)}
+.zl{font:11px var(--mono);fill:var(--fg)}
+.zsub{fill:var(--muted)}
 .zlink{font:600 12px var(--sans);fill:var(--a)}
 .zone.zone-on{stroke:var(--hot);stroke-width:2.5;fill:var(--hot-soft);opacity:1}
 .where-now{margin:8px 0 0;font-weight:600;color:var(--hot)}
@@ -346,13 +347,14 @@ footer{color:var(--muted);font-size:.8rem}
     </div>
     <div class="card detail" id="mapDetail" aria-live="polite"></div>
   </div>
-  <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: what else it runs</b> (click to open)</summary>
+  <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: one runner, whose jobs it runs</b> (click to open)</summary>
     <p style="margin-top:10px">The <span class="lg-sch"><b>scheduler</b></span> is not an APEX thing. It is the database's own job runner, owned by SYS, and it runs <b>every owner's jobs</b>: Oracle's housekeeping, APEX's jobs, ORDS's job and any job you create. APEX's automations check is just one job among them.</p>
     <dl>
       <dt>What the scheduler is made of</dt><dd>The package <code>DBMS_SCHEDULER</code> (to create, change and run jobs), a coordinator background process <code>CJQ0</code> that wakes up when a job is due, and job slave processes <code>J000</code>, <code>J001</code>… that run the jobs. The parameter <code>job_queue_processes</code> caps how many jobs run at once: <b>4 in the lab</b>. At the moment of the check, the lab had CJQ0 and two slaves (J000, J001).</dd>
       <dt>Who it shares slaves with</dt><dd>All jobs below share the same slaves. If all of them are busy, a due job waits for a free slave. That is one reason a DBA watches long-running jobs.</dd>
     </dl>
     <h3 style="margin:14px 0 6px">Jobs in the lab's database, by owner</h3>
+    <p style="margin:0 0 6px">These are <b>owners</b>, not parts of the scheduler. Each job lives in its owner's schema; the scheduler only starts it when it's due. SYS shows up twice for two different reasons: SYS owns the scheduler itself, and SYS also owns 26 of the jobs.</p>
     <div class="wrap"><table>
       <thead><tr><th>Owner</th><th>Jobs</th><th>Enabled</th><th>What they are</th></tr></thead>
       <tbody>
@@ -1381,13 +1383,15 @@ function drawMap(lit){
   h += `<rect class="zone" x="20" y="180" width="200" height="288" rx="10"/><text class="lane" x="30" y="198">Scheduler · SYS</text>`;
   h += `<rect class="zone" x="232" y="180" width="550" height="288" rx="10"/><text class="lane" x="512" y="198">{apex_schema} · APEX's own schema</text>`;
   h += `<rect class="zone" x="792" y="180" width="188" height="288" rx="10"/><text class="lane" x="802" y="198">Your app schema</text>`;
-  h += `<g class="zmore" id="schedZoneMore" tabindex="0" role="button" aria-label="Open: what else the scheduler runs"><rect class="zmore-hit" x="24" y="208" width="192" height="168" rx="8"/>`
-     + `<text class="note" x="32" y="230">It runs every owner's jobs:</text>`
-     + `<text class="s zl" x="36" y="254">· SYS housekeeping: 26</text>`
-     + `<text class="s zl" x="36" y="274">· {apex_schema}: 18</text>`
-     + `<text class="s zl" x="36" y="294">· ORDS_METADATA: 1</text>`
-     + `<text class="s zl" x="36" y="314">· your own jobs</text>`
-     + `<text class="zlink" x="32" y="342">What else it runs ▸</text></g>`;
+  h += `<g class="zmore" id="schedZoneMore" tabindex="0" role="button" aria-label="Open: whose jobs the scheduler runs"><rect class="zmore-hit" x="24" y="208" width="192" height="172" rx="8"/>`
+     + `<text class="note" x="32" y="228">One runner. Whose jobs it runs:</text>`
+     + `<text class="zl" x="32" y="250">· 26 owned by SYS</text>`
+     + `<text class="zl zsub" x="44" y="264">(Oracle housekeeping)</text>`
+     + `<text class="zl" x="32" y="284">· 18 owned by {apex_schema}</text>`
+     + `<text class="zl" x="32" y="302">· 1 owned by ORDS_METADATA</text>`
+     + `<text class="zl" x="32" y="320">· yours: {your_schema}</text>`
+     + `<text class="note" x="32" y="342">It runs them, doesn't own them.</text>`
+     + `<text class="zlink" x="32" y="366">Whose jobs it runs ▸</text></g>`;
   const B = N.browser, O = N.ords, E = N.engine, T = N.table, S = N.sched, D = N.disp, J = N.oneoff, C = N.code;
   const e = (d, on) => { h += `<path class="edge${on ? ' hot' : ''}" d="${d}"/>`; };
   e(`M${B.x + B.w} ${mid(B)} L${O.x} ${mid(O)}`);
