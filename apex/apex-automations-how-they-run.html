@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-hTmidY87hI0JeqileMKVA1QsxMFCSykSN/TTd/KcbD8='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-2zSkKBYaGfTtEHzVdPcpOLll+Y4e3ZZAxYDSYFMN8sM='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -258,6 +258,8 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .dbg{fill:var(--panel);stroke:var(--line);stroke-dasharray:3 3}
 .dbj{fill:var(--sch)!important;font-weight:600}
 .dbv-none{opacity:.18}
+.dbgone{fill:none;stroke-dasharray:6 4}
+.dbwarn{fill:var(--bad)!important;font-weight:600}
 .dbv-part rect{stroke-dasharray:5 3}
 .dbv-part{opacity:.7}
 #dbSvg{min-width:900px}
@@ -358,13 +360,20 @@ footer{color:var(--muted);font-size:.8rem}
   </div>
   <div class="card" id="dbView" style="margin-top:12px">
     <h3 style="margin:0 0 4px">Zoom out: the whole database from above</h3>
-    <p class="small" style="margin:0 0 8px">The lab's database as it really is, top down: the instance's shared processes, the containers, and the schemas inside the one the lab uses. Each schema shows how many scheduler jobs it owns. Pick who is looking to see what they can see, and click any box.</p>
+    <p class="small" style="margin:0 0 8px">The lab's database as it really is, top down: the instance's shared processes, the containers, and the schemas inside the one the lab uses. Each schema shows how many scheduler jobs it owns. Pick who is looking to see what they can see, pick what's installed to see a database without APEX or ORDS, and click any box.</p>
     <div class="row" role="group" aria-label="Who is looking" style="margin:0 0 8px">
       <span class="small"><b>Who is looking:</b></span>
       <button class="chip" data-who="all" aria-pressed="true">Everything</button>
       <button class="chip" data-who="pdba" aria-pressed="false">DBA in the PDB</button>
       <button class="chip" data-who="cdba" aria-pressed="false">DBA in the root</button>
       <button class="chip" data-who="dev" aria-pressed="false">Developer ({your_schema})</button>
+    </div>
+    <div class="row" role="group" aria-label="What is installed" style="margin:0 0 8px">
+      <span class="small"><b>What's installed:</b></span>
+      <button class="chip" data-inst="plain" aria-pressed="false">Plain database</button>
+      <button class="chip" data-inst="ords" aria-pressed="false">+ ORDS only</button>
+      <button class="chip" data-inst="apex" aria-pressed="false">+ APEX only</button>
+      <button class="chip" data-inst="both" aria-pressed="true">Both (the lab)</button>
     </div>
     <div class="map" style="padding:0"><svg id="dbSvg" viewBox="0 0 1000 636" role="group" aria-label="Top-down view of the whole database"></svg></div>
     <div class="legend">
@@ -377,7 +386,7 @@ footer{color:var(--muted);font-size:.8rem}
     <div class="say" id="dbSay" aria-live="polite"></div>
     <div class="card detail" id="dbDetail" style="margin-top:10px" aria-live="polite"></div>
     <details style="margin-top:10px"><summary class="small">The queries, and what's tested</summary>
-      <p class="small">Read-only, as SYSTEM: in the PDB (schemas, objects, jobs, who may create jobs) and in the root (containers, jobs per container, the scheduler processes). The numbers are the lab's and will differ on yours. SYS's count in the PDB moves between 23 and 26: three maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open. <span class="tag tested">tested</span> What a developer sees: <code>ALL_SCHEDULER_JOBS</code> showed them 0 APEX jobs, and <code>DBA_SCHEDULER_JOBS</code> gave ORA-00942 (section 7) <span class="tag tested">tested</span>.</p>
+      <p class="small">Read-only, as SYSTEM: in the PDB (schemas, objects, jobs, who may create jobs) and in the root (containers, jobs per container, the scheduler processes). The numbers are the lab's and will differ on yours. SYS's count in the PDB moves between 23 and 26: three maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open. <span class="tag tested">tested</span> The <b>What's installed</b> views other than "Both" were not built in the lab: they remove the APEX or ORDS schemas shown here, following how Oracle documents the two products (ORDS works without APEX; APEX needs a web listener, in practice ORDS, to be used in a browser). That automations keep running without ORDS follows from the run path never using it, but stopping ORDS during a run was not tried <span class="tag inferred">inferred</span>. What a developer sees: <code>ALL_SCHEDULER_JOBS</code> showed them 0 APEX jobs, and <code>DBA_SCHEDULER_JOBS</code> gave ORA-00942 (section 7) <span class="tag tested">tested</span>.</p>
       <pre>-- in the PDB
 select u.username, u.oracle_maintained, u.account_status,
        (select count(*) from dba_objects o where o.owner = u.username) objects,
@@ -1508,17 +1517,17 @@ const DBN = [
    what:'The everyday DBA account. The lab\'s DBA queries ran as SYSTEM.', where:'FREEPDB1 (a common user: it exists in every container)', jobs:'0', login:'DBAs', see:{all:1, pdba:1, cdba:1}},
   {id:'more', x:246, y:362, w:212, h:68, o:'ora', t:'32 more', s:'XDB, DBSNMP, …', j:'0 jobs',
    what:'Other accounts Oracle installs for its own features, most of them locked. None of them owned a job in the lab.', where:'FREEPDB1', jobs:'0', login:'Mostly locked', see:{all:1, pdba:1, cdba:1}},
-  {id:'apex', x:488, y:198, w:212, h:72, o:'apx', t:'{apex_schema}', s:'APEX engine · 3,873 objects', j:'18 jobs',
+  {id:'apex', grp:'apex', x:488, y:198, w:212, h:72, o:'apx', t:'{apex_schema}', s:'APEX engine · 3,873 objects', j:'18 jobs',
    what:'APEX itself: its packages, the tables that hold every app, automation setting and log, and its 18 jobs, including ORACLE_APEX_AUTOMATIONS and the one-off APEX$AUTOMATION_{id} jobs it creates. The account is locked: nobody logs in as it.', where:'FREEPDB1 (APEX_240100 in the lab)', jobs:'18, 12 enabled', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1, dev:'part'}, devNote:'A developer sees their own workspace\'s automations and runs through the views APEX_APPL_AUTOMATIONS and APEX_AUTOMATION_LOG, or in App Builder. They do not see APEX\'s jobs.'},
-  {id:'apu', x:488, y:282, w:212, h:68, o:'apx', t:'APEX_PUBLIC_USER', s:'login ORDS uses for APEX', j:'0 objects',
+  {id:'apu', grp:'apex', x:488, y:282, w:212, h:68, o:'apx', t:'APEX_PUBLIC_USER', s:'login ORDS uses for APEX', j:'0 objects',
    what:'The account ORDS logs in as to serve APEX pages. It owns nothing; it is just a door.', where:'FREEPDB1', jobs:'0', login:'ORDS, through its connection pool', see:{all:1, pdba:1, cdba:1}},
-  {id:'ff', x:488, y:362, w:212, h:68, o:'apx', t:'FLOWS_FILES', s:'uploaded files', j:'0 jobs',
+  {id:'ff', grp:'apex', x:488, y:362, w:212, h:68, o:'apx', t:'FLOWS_FILES', s:'uploaded files', j:'0 jobs',
    what:'Where APEX keeps files uploaded through apps. Locked.', where:'FREEPDB1', jobs:'0', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1}},
-  {id:'apr', x:488, y:442, w:212, h:68, o:'apx', t:'APEX_PUBLIC_ROUTER', s:'APEX web routing', j:'0 objects',
+  {id:'apr', grp:'apex', x:488, y:442, w:212, h:68, o:'apx', t:'APEX_PUBLIC_ROUTER', s:'APEX web routing', j:'0 objects',
    what:'Another login account APEX uses for web requests. It owns nothing.', where:'FREEPDB1', jobs:'0', login:'ORDS', see:{all:1, pdba:1, cdba:1}},
-  {id:'ordsm', x:730, y:198, w:216, h:68, o:'ords', t:'ORDS_METADATA', s:'ORDS\'s own tables', j:'1 job',
+  {id:'ordsm', grp:'ords', x:730, y:198, w:216, h:68, o:'ords', t:'ORDS_METADATA', s:'ORDS\'s own tables', j:'1 job',
    what:'ORDS\'s settings and REST definitions, and its one job, ORDS_HOUSEKEEPING_JOB (hourly). The job runs inside the database, not in Tomcat.', where:'FREEPDB1', jobs:'1', login:'Not used for logins', see:{all:1, pdba:1, cdba:1}},
-  {id:'ordsp', x:730, y:276, w:216, h:68, o:'ords', t:'ORDS_PUBLIC_USER', s:'ORDS\'s pool login', j:'0 objects',
+  {id:'ordsp', grp:'ords', x:730, y:276, w:216, h:68, o:'ords', t:'ORDS_PUBLIC_USER', s:'ORDS\'s pool login', j:'0 objects',
    what:'The account ORDS itself connects as, before switching to APEX_PUBLIC_USER or a REST-enabled schema. It owns nothing.', where:'FREEPDB1', jobs:'0', login:'ORDS in Tomcat', see:{all:1, pdba:1, cdba:1}},
   {id:'you', x:730, y:392, w:216, h:72, o:'you', t:'{your_schema}', s:'your tables · your code runs', j:'jobs you create',
    what:'Your app\'s schema. Your tables live here, and an automation\'s code runs here (APEX switches to this schema). A job you create with DBMS_SCHEDULER.CREATE_JOB is owned by this schema, if it has the CREATE JOB privilege.', where:'FREEPDB1', jobs:'Whatever you create (the lab\'s: 1)', login:'You, the developer', see:{all:1, pdba:1, cdba:1, dev:1}, devNote:'A developer logged in here sees everything in this schema, including its own jobs in USER_SCHEDULER_JOBS.'},
@@ -1531,9 +1540,17 @@ const DB_SAY = {
   cdba: 'A DBA connected to the root as a common user sees every container: CDB_SCHEDULER_JOBS listed 22 root jobs and all of FREEPDB1\'s, and V$PROCESS shows CJQ0 and the workers.',
   dev: 'A developer logged in as {your_schema} sees their own schema fully, their own jobs, and their automations through APEX views. Everything else is hidden: ALL_SCHEDULER_JOBS showed 0 APEX jobs, and DBA_SCHEDULER_JOBS gives ORA-00942.'
 };
-let dbWho = 'all', dbPick = 'apex';
+let dbWho = 'all', dbPick = 'apex', dbInst = 'both';
+const INST = {
+  plain: {apex: false, ords: false, say: 'A plain database: no APEX, no ORDS. The scheduler still runs Oracle\'s housekeeping and any job you create. You reach it with SQL tools only (SQL*Plus, SQL Developer); there is no web page.'},
+  ords:  {apex: false, ords: true,  say: 'ORDS without APEX, which is common: ORDS serves REST APIs on your tables and the Database Actions web console. There is no APEX schema, so no ORACLE_APEX_AUTOMATIONS and no automations.'},
+  apex:  {apex: true,  ords: false, say: 'APEX without ORDS: the engine, your apps and ORACLE_APEX_AUTOMATIONS are all here, and the scheduler still fires the check, so existing automations keep running (the run path never uses the web). But no browser can reach App Builder or your apps. Changes would be PL/SQL only.'},
+  both:  {apex: true,  ords: true,  say: 'The lab today. ORDS, running in Tomcat outside the database, is the browser\'s door to APEX, and it also serves REST. Automations still run on the scheduler, without ORDS.'}
+};
+function dbShown(n){ return !n.grp || INST[dbInst][n.grp]; }
 function dbVis(n){ const v = n.see[dbWho]; return v === 1 ? 'full' : v === 'part' ? 'part' : 'none'; }
 function drawDb(){
+  if (!dbShown(DBN.find(x => x.id === dbPick))) dbPick = 'sys';
   let h = `<rect class="zone-db" x="8" y="8" width="984" height="620" rx="16"/><text class="lane" x="24" y="28">Database server · one Oracle instance</text>`;
   h += `<rect class="zone" x="20" y="38" width="960" height="70" rx="10"/><text class="lane" x="30" y="54">Instance: memory and background processes, shared by every container</text>`;
   h += `<text class="note" x="494" y="84">They run every container's jobs, for every owner.</text>`;
@@ -1542,12 +1559,16 @@ function drawDb(){
   h += `<rect class="zone dbc" x="28" y="394" width="190" height="82" rx="10"/>`;
   h += `<rect class="zone dbc" x="230" y="148" width="742" height="464" rx="10"/><text class="lane" x="240" y="166">FREEPDB1 · the pluggable database the lab uses</text>`;
   h += `<rect class="zone dbg" x="238" y="174" width="228" height="430" rx="8"/><text class="lane" x="246" y="190">Oracle's own · 34 schemas</text>`;
-  h += `<rect class="zone dbg" x="478" y="174" width="232" height="430" rx="8"/><text class="lane" x="488" y="190">APEX · 4 schemas</text>`;
-  h += `<rect class="zone dbg" x="720" y="174" width="244" height="180" rx="8"/><text class="lane" x="730" y="190">ORDS · 2 schemas</text>`;
+  const I = INST[dbInst];
+  h += I.apex ? `<rect class="zone dbg" x="478" y="174" width="232" height="430" rx="8"/><text class="lane" x="488" y="190">APEX · 4 schemas</text>`
+    : `<rect class="zone dbg dbgone" x="478" y="174" width="232" height="430" rx="8"/><text class="lane" x="488" y="190">APEX · not installed</text><text class="note" x="488" y="230">No APEX schemas, no 18 APEX jobs,</text><text class="note" x="488" y="246">no ORACLE_APEX_AUTOMATIONS.</text>`;
+  h += I.ords ? `<rect class="zone dbg" x="720" y="174" width="244" height="180" rx="8"/><text class="lane" x="730" y="190">ORDS · 2 schemas</text>`
+    : `<rect class="zone dbg dbgone" x="720" y="174" width="244" height="180" rx="8"/><text class="lane" x="730" y="190">ORDS · not installed</text><text class="note" x="730" y="230">No ORDS schemas, no ORDS job.</text><text class="note" x="730" y="246">No web door: SQL tools only.</text>`;
+  if (I.apex && !I.ords) h += `<text class="note dbwarn" x="730" y="290">APEX is here but no browser</text><text class="note dbwarn" x="730" y="306">can reach it.</text>`;
   h += `<rect class="zone dbg" x="720" y="366" width="244" height="238" rx="8"/><text class="lane" x="730" y="382">Yours · 8 schemas in the lab</text>`;
   h += `<text class="note" x="246" y="456">Job list: table SCHEDULER$_JOB,</text><text class="note" x="246" y="472">package DBMS_SCHEDULER and the</text><text class="note" x="246" y="488">*_SCHEDULER_JOBS views: all SYS's.</text>`;
-  h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in {apex_schema}.</text>`;
-  DBN.forEach(n => {
+  if (I.apex) h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in {apex_schema}.</text>`;
+  DBN.filter(dbShown).forEach(n => {
     const v = dbVis(n), j = n.j ? `<text class="s dbj" x="${n.x + 12}" y="${n.y + 60}">⚙ ${esc(n.j)}</text>` : '';
     h += `<g class="node o-${n.o} dbv-${v}${n.id === dbPick ? ' picked' : ''}" data-db="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}${v === 'none' ? ' (hidden from this viewer)' : ''}">
       <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>
@@ -1555,7 +1576,7 @@ function drawDb(){
       <text class="s" x="${n.x + 12}" y="${n.y + (n.h > 40 ? 40 : 30)}">${esc(n.s)}</text>${j}</g>`;
   });
   $('#dbSvg').innerHTML = h;
-  $('#dbSay').textContent = DB_SAY[dbWho];
+  $('#dbSay').textContent = INST[dbInst].say + ' ' + DB_SAY[dbWho];
   const n = DBN.find(x => x.id === dbPick), v = dbVis(n);
   const vis = {full: 'Yes', part: 'Partly', none: 'No'}[v];
   $('#dbDetail').innerHTML = `<h3>${esc(n.t)}</h3><p>${esc(n.what)}</p>
@@ -1564,6 +1585,8 @@ function drawDb(){
 }
 document.querySelectorAll('#dbView [data-who]').forEach(b => b.addEventListener('click', () => {
   dbWho = b.dataset.who; document.querySelectorAll('#dbView [data-who]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDb(); }));
+document.querySelectorAll('#dbView [data-inst]').forEach(b => b.addEventListener('click', () => {
+  dbInst = b.dataset.inst; document.querySelectorAll('#dbView [data-inst]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDb(); }));
 $('#dbSvg').addEventListener('click', e => { const g = e.target.closest('[data-db]'); if (g) { dbPick = g.dataset.db; drawDb(); } });
 $('#dbSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-db]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dbPick = g.dataset.db; drawDb(); } });
 drawDb();
