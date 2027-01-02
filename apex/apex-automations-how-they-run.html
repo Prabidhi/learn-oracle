@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-ZVTIoHyS/sNuDNe4n1V14M6EqIu1r+i3+Vv35tkX77U='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-Z3Xr5Of4IBfzeUgWo1A6xOmDDBfTxqnKRgaqntaOXQ0='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -471,7 +471,7 @@ where  pname = 'CJQ0' or pname like 'J0%' group by pname;</pre>
     <div class="map" style="margin-top:8px;padding:0"><svg id="nsSvg" viewBox="0 0 1000 250" role="img" aria-label="The new schema inside the PDB, step by step"></svg></div>
     <div class="say" id="nsSay" aria-live="polite"></div>
     <pre id="nsSql" style="margin-top:8px"></pre>
-    <p class="small" style="margin:6px 0 0">Scripts and outputs: <code>sql/newschema/01</code> to <code>06</code> in the lab write-up. The job was created disabled, so it never ran. <span class="tag tested">tested</span></p>
+    <p class="small" style="margin:6px 0 0">Scripts and outputs: <code>sql/newschema/01</code> to <code>06</code> in the lab write-up. The job was created disabled, so it never ran. The ORA-00942 in step 5 was checked as the lab's app schema, which also has <code>CREATE JOB</code> (<code>sql/newschema/07</code>). <span class="tag tested">tested</span></p>
   </div>
   <div class="card" id="wayView" style="margin-top:12px">
     <h3 style="margin:0 0 4px">Two ways in: working in a schema directly, or through APEX</h3>
@@ -1742,9 +1742,9 @@ const NS = [
   {t: '4. Try again: the job is created', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 1, dev: 'sees 1 job: its own', dba: 'JOBS_DEMO: 1 job', call: 'yes',
    say: 'The same call now works. The job is owned by JOBS_DEMO and stored in SYS\'s job list. The schema sees exactly one job, its own: ALL_SCHEDULER_JOBS still shows nobody else\'s.',
    sql: "-- as JOBS_DEMO, the same create_job call\nPL/SQL procedure successfully completed.\n\nselect job_name, enabled, state from user_scheduler_jobs;\n-- DEMO_JOB  FALSE  DISABLED\nselect owner, count(*) from all_scheduler_jobs group by owner;\n-- JOBS_DEMO  1"},
-  {t: '5. The DBA\'s view', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 1, dev: 'sees 1 job: its own', dba: 'JOBS_DEMO: 1 job, among all', call: null, dbaAll: true,
-   say: 'A DBA sees the new job next to everyone else\'s. It runs (if enabled) on the same CJQ0 and job workers as APEX\'s and SYS\'s jobs.',
-   sql: "-- as SYSTEM\nselect owner, count(*) from dba_scheduler_jobs group by owner;\n-- APEX_240100    18\n-- BATCH_OPS       1\n-- JOBS_DEMO       1\n-- LAB_DATA        1\n-- ORDS_METADATA   1\n-- SYS            23"},
+  {t: '5. The DBA\'s view', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 1, dev: 'sees 1 job: its own', devDba: 'DBA_SCHEDULER_JOBS: ORA-00942', dba: 'JOBS_DEMO: 1 job, among all', call: null, dbaAll: true,
+   say: 'Two different people look at the same job list. JOBS_DEMO, even with CREATE JOB, sees only its own job, and DBA_SCHEDULER_JOBS doesn\'t exist for it (ORA-00942): CREATE JOB lets it add a job, not read everyone\'s. The query below is run by a DBA, logged in as SYSTEM, not by JOBS_DEMO. The DBA sees the new job next to everyone else\'s; it runs (if enabled) on the same CJQ0 and job workers as APEX\'s and SYS\'s jobs.',
+   sql: "-- run by a DBA, logged in as SYSTEM (not by JOBS_DEMO)\nselect owner, count(*) from dba_scheduler_jobs group by owner;\n-- APEX_240100    18\n-- BATCH_OPS       1\n-- JOBS_DEMO       1\n-- LAB_DATA        1\n-- ORDS_METADATA   1\n-- SYS            23"},
   {t: '6. DROP USER ... CASCADE', exists: false, priv: '', jobs: 0, dev: '-', dba: 'JOBS_DEMO: gone', call: null,
    say: 'Dropping the schema with CASCADE also drops the jobs it owns. Nothing is left.',
    sql: "-- as SYSTEM\ndrop user jobs_demo cascade;\n\nselect count(*) from dba_scheduler_jobs where owner = 'JOBS_DEMO';   -- 0\nselect count(*) from dba_users where username = 'JOBS_DEMO';          -- 0"}
@@ -1769,7 +1769,7 @@ function drawNs(){
     h += `<text class="${ok ? 'okt' : 'badt'}" x="322" y="90" text-anchor="middle">${ok ? '✓' : '✗'}</text>`;
   }
   h += `<rect class="zone" x="690" y="38" width="290" height="196" rx="10"/><text class="lane" x="700" y="56">Who sees what</text>`;
-  h += `<g class="node o-you"><rect x="702" y="66" width="266" height="70" rx="9"/><text class="t" x="714" y="88">JOBS_DEMO itself</text><text class="s" x="714" y="106">USER_ / ALL_SCHEDULER_JOBS</text><text class="s" x="714" y="124">${esc(s.dev)}</text></g>`;
+  h += `<g class="node o-you"><rect x="702" y="64" width="266" height="76" rx="9"/><text class="t" x="714" y="84">JOBS_DEMO itself</text><text class="s" x="714" y="101">USER_ / ALL_SCHEDULER_JOBS</text><text class="s" x="714" y="117">${esc(s.dev)}</text>${s.devDba ? `<text class="s badt-s" x="714" y="133">✗ ${esc(s.devDba)}</text>` : ''}</g>`;
   h += `<g class="node o-ora${s.dbaAll ? ' lit' : ''}"><rect x="702" y="148" width="266" height="74" rx="9"/><text class="t" x="714" y="170">A DBA</text><text class="s" x="714" y="188">DBA_SCHEDULER_JOBS</text><text class="s" x="714" y="206">${esc(s.dba)}</text></g>`;
   $('#nsSvg').innerHTML = h;
   $('#nsSay').innerHTML = `<b>${esc(s.t)}.</b> ${esc(s.say)}`;
