@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-2zSkKBYaGfTtEHzVdPcpOLll+Y4e3ZZAxYDSYFMN8sM='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-4y2ThWI2zcNbjRdALQFzjD1/m2ZxZdOE/41nrxPpijg='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -258,6 +258,12 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .dbg{fill:var(--panel);stroke:var(--line);stroke-dasharray:3 3}
 .dbj{fill:var(--sch)!important;font-weight:600}
 .dbv-none{opacity:.18}
+.waves{list-style:none;margin:0;padding:0 0 0 14px;border-left:3px solid var(--line);display:grid;gap:8px}
+.wave{display:grid;gap:2px;text-align:left;width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-left-width:5px;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+.wave[aria-pressed="true"]{background:var(--hot-soft);border-color:var(--hot)}
+.wave .wd{font:600 11px var(--mono);color:var(--muted)}
+.wave span:last-child{font-size:.88rem;color:var(--muted)}
+.o-ora-b{border-left-color:var(--muted)}.o-ords-b{border-left-color:var(--ords)}.o-you-b{border-left-color:var(--you)}.o-apx-b{border-left-color:var(--apx)}
 .dbgone{fill:none;stroke-dasharray:6 4}
 .dbwarn{fill:var(--bad)!important;font-weight:600}
 .dbv-part rect{stroke-dasharray:5 3}
@@ -385,6 +391,52 @@ footer{color:var(--muted);font-size:.8rem}
     </div>
     <div class="say" id="dbSay" aria-live="polite"></div>
     <div class="card detail" id="dbDetail" style="margin-top:10px" aria-live="polite"></div>
+    <h3 style="margin:16px 0 4px">Where each schema came from</h3>
+    <p class="small" style="margin:0 0 8px">Every schema has a creation date (<code>DBA_USERS.CREATED</code>). In the lab they arrive in waves, one per installer. Only one wave is yours. Click a wave to light its schemas in the picture above.</p>
+    <ol class="waves" id="dbWaves">
+      <li><button class="wave o-ora-b" data-wave="db" aria-pressed="false"><span class="wd">2025-10-28 · 05:57 to 07:10</span><b>Oracle's installer builds the database</b><span>34 schemas: SYS, SYSTEM and one owner per feature. 31 of them are locked: nobody logs in, they only own that feature's code.</span></button></li>
+      <li><button class="wave o-ora-b" data-wave="pdb" aria-pressed="false"><span class="wd">2025-10-28 · 15:35</span><b>The PDB is created</b><span>PDBADMIN, the PDB's own admin account (locked in the lab).</span></button></li>
+      <li><button class="wave o-ords-b" data-wave="ords" aria-pressed="false"><span class="wd">2025-11-22</span><b>The ORDS installer runs</b><span>ORDS_METADATA (ORDS's settings and REST definitions) and ORDS_PUBLIC_USER (its login).</span></button></li>
+      <li><button class="wave o-you-b" data-wave="you" aria-pressed="false"><span class="wd">2026-11-06 to 11-18</span><b>You run CREATE USER</b><span>7 application schemas, such as {your_schema}. The only wave made for your own needs.</span></button></li>
+      <li><button class="wave o-apx-b" data-wave="apex" aria-pressed="false"><span class="wd">2026-11-11 · 14:05, all in one minute</span><b>The APEX installer runs</b><span>APEX_240100 ({apex_schema}: the name carries the version, so APEX 24.2 would add APEX_240200), APEX_PUBLIC_USER, APEX_PUBLIC_ROUTER and FLOWS_FILES.</span></button></li>
+    </ol>
+    <p class="small" style="margin:8px 0 0">Dates are by the lab database's clock. <code>ORACLE_MAINTAINED = 'Y'</code> in <code>DBA_USERS</code> marks a schema an Oracle installer made: true for the 34 and for APEX's 4, false for ORDS's 2 and for yours. Which of the 34 you get depends on the version and edition, so a 19c database has a different list. <span class="tag tested">tested</span> read-only, as SYSTEM.</p>
+    <details style="margin-top:8px"><summary class="small">What the 34 "Oracle's own" schemas are for</summary>
+      <div class="wrap"><table>
+        <thead><tr><th>Schema</th><th>What it owns</th></tr></thead>
+        <tbody>
+          <tr><td><code>SYS</code></td><td>The data dictionary and the database's own packages, including the scheduler (50,886 objects in the lab)</td></tr>
+          <tr><td><code>SYSTEM</code></td><td>The everyday DBA account</td></tr>
+          <tr><td><code>SYSBACKUP</code>, <code>SYSDG</code>, <code>SYSKM</code>, <code>SYSRAC</code></td><td>Admin accounts for backups, standby databases (Data Guard), encryption keys and clusters (RAC)</td></tr>
+          <tr><td><code>AUDSYS</code></td><td>Auditing: the record of who did what</td></tr>
+          <tr><td><code>REMOTE_SCHEDULER_AGENT</code></td><td>The scheduler's agent for running jobs on other machines</td></tr>
+          <tr><td><code>SYS$UMF</code></td><td>Performance snapshots (AWR) across databases</td></tr>
+          <tr><td><code>DBSNMP</code></td><td>The monitoring agent's login (Enterprise Manager)</td></tr>
+          <tr><td><code>XDB</code>, <code>ANONYMOUS</code></td><td>XML DB and the database's own small web server; ANONYMOUS is for its public pages</td></tr>
+          <tr><td><code>CTXSYS</code></td><td>Oracle Text: full-text search</td></tr>
+          <tr><td><code>MDSYS</code>, <code>MDDATA</code></td><td>Spatial: map and location data (4,670 objects)</td></tr>
+          <tr><td><code>VECSYS</code></td><td>AI vector search</td></tr>
+          <tr><td><code>OJVMSYS</code></td><td>Java running inside the database</td></tr>
+          <tr><td><code>WMSYS</code></td><td>Workspace Manager: versioned rows</td></tr>
+          <tr><td><code>OLAPSYS</code></td><td>OLAP analytics</td></tr>
+          <tr><td><code>LBACSYS</code></td><td>Label Security: row-level access labels</td></tr>
+          <tr><td><code>DVSYS</code>, <code>DVF</code></td><td>Database Vault: keeps even DBAs out of protected data</td></tr>
+          <tr><td><code>GSMADMIN_INTERNAL</code>, <code>GSMUSER</code>, <code>GSMCATUSER</code></td><td>Global Data Services and sharding</td></tr>
+          <tr><td><code>GGSYS</code>, <code>GGSHAREDCAP</code></td><td>GoldenGate replication</td></tr>
+          <tr><td><code>DGPDB_INT</code></td><td>Data Guard for a single PDB</td></tr>
+          <tr><td><code>APPQOSSYS</code></td><td>Quality of Service management</td></tr>
+          <tr><td><code>DBSFWUSER</code></td><td>The database's network access rules</td></tr>
+          <tr><td><code>OUTLN</code></td><td>Stored outlines, an older way to fix query plans</td></tr>
+          <tr><td><code>DIP</code></td><td>Directory (LDAP) integration</td></tr>
+          <tr><td><code>XS$NULL</code></td><td>A placeholder user for Real Application Security</td></tr>
+          <tr><td><code>BAASSYS</code></td><td>An internal account in recent releases; the lab didn't look into what it's for</td></tr>
+        </tbody>
+      </table></div>
+      <pre>select to_char(created, 'YYYY-MM-DD HH24:MI') created,
+       username, oracle_maintained, account_status
+from   dba_users
+order  by created, username;</pre>
+    </details>
     <details style="margin-top:10px"><summary class="small">The queries, and what's tested</summary>
       <p class="small">Read-only, as SYSTEM: in the PDB (schemas, objects, jobs, who may create jobs) and in the root (containers, jobs per container, the scheduler processes). The numbers are the lab's and will differ on yours. SYS's count in the PDB moves between 23 and 26: three maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open. <span class="tag tested">tested</span> The <b>What's installed</b> views other than "Both" were not built in the lab: they remove the APEX or ORDS schemas shown here, following how Oracle documents the two products (ORDS works without APEX; APEX needs a web listener, in practice ORDS, to be used in a browser). That automations keep running without ORDS follows from the run path never using it, but stopping ORDS during a run was not tried <span class="tag inferred">inferred</span>. What a developer sees: <code>ALL_SCHEDULER_JOBS</code> showed them 0 APEX jobs, and <code>DBA_SCHEDULER_JOBS</code> gave ORA-00942 (section 7) <span class="tag tested">tested</span>.</p>
       <pre>-- in the PDB
@@ -1540,7 +1592,8 @@ const DB_SAY = {
   cdba: 'A DBA connected to the root as a common user sees every container: CDB_SCHEDULER_JOBS listed 22 root jobs and all of FREEPDB1\'s, and V$PROCESS shows CJQ0 and the workers.',
   dev: 'A developer logged in as {your_schema} sees their own schema fully, their own jobs, and their automations through APEX views. Everything else is hidden: ALL_SCHEDULER_JOBS showed 0 APEX jobs, and DBA_SCHEDULER_JOBS gives ORA-00942.'
 };
-let dbWho = 'all', dbPick = 'apex', dbInst = 'both';
+let dbWho = 'all', dbPick = 'apex', dbInst = 'both', dbWave = null;
+const WAVE = {db: ['root', 'sys', 'system', 'more', 'seed'], pdb: ['others'], ords: ['ordsm', 'ordsp'], you: ['you', 'others'], apex: ['apex', 'apu', 'ff', 'apr']};
 const INST = {
   plain: {apex: false, ords: false, say: 'A plain database: no APEX, no ORDS. The scheduler still runs Oracle\'s housekeeping and any job you create. You reach it with SQL tools only (SQL*Plus, SQL Developer); there is no web page.'},
   ords:  {apex: false, ords: true,  say: 'ORDS without APEX, which is common: ORDS serves REST APIs on your tables and the Database Actions web console. There is no APEX schema, so no ORACLE_APEX_AUTOMATIONS and no automations.'},
@@ -1570,7 +1623,7 @@ function drawDb(){
   if (I.apex) h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in {apex_schema}.</text>`;
   DBN.filter(dbShown).forEach(n => {
     const v = dbVis(n), j = n.j ? `<text class="s dbj" x="${n.x + 12}" y="${n.y + 60}">⚙ ${esc(n.j)}</text>` : '';
-    h += `<g class="node o-${n.o} dbv-${v}${n.id === dbPick ? ' picked' : ''}" data-db="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}${v === 'none' ? ' (hidden from this viewer)' : ''}">
+    h += `<g class="node o-${n.o} dbv-${v}${n.id === dbPick ? ' picked' : ''}${dbWave && WAVE[dbWave].includes(n.id) ? ' lit' : ''}" data-db="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}${v === 'none' ? ' (hidden from this viewer)' : ''}">
       <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>
       <text class="t" x="${n.x + 12}" y="${n.y + (n.h > 40 ? 22 : 16)}">${esc(n.t)}</text>
       <text class="s" x="${n.x + 12}" y="${n.y + (n.h > 40 ? 40 : 30)}">${esc(n.s)}</text>${j}</g>`;
@@ -1585,6 +1638,11 @@ function drawDb(){
 }
 document.querySelectorAll('#dbView [data-who]').forEach(b => b.addEventListener('click', () => {
   dbWho = b.dataset.who; document.querySelectorAll('#dbView [data-who]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDb(); }));
+document.querySelectorAll('#dbWaves [data-wave]').forEach(b => b.addEventListener('click', () => {
+  dbWave = dbWave === b.dataset.wave ? null : b.dataset.wave;
+  document.querySelectorAll('#dbWaves [data-wave]').forEach(x => x.setAttribute('aria-pressed', x.dataset.wave === dbWave));
+  if (dbWave === 'ords' && !INST[dbInst].ords || dbWave === 'apex' && !INST[dbInst].apex) { dbInst = 'both'; document.querySelectorAll('#dbView [data-inst]').forEach(x => x.setAttribute('aria-pressed', x.dataset.inst === 'both')); }
+  drawDb(); $('#dbSvg').scrollIntoView({behavior: 'smooth', block: 'center'}); }));
 document.querySelectorAll('#dbView [data-inst]').forEach(b => b.addEventListener('click', () => {
   dbInst = b.dataset.inst; document.querySelectorAll('#dbView [data-inst]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDb(); }));
 $('#dbSvg').addEventListener('click', e => { const g = e.target.closest('[data-db]'); if (g) { dbPick = g.dataset.db; drawDb(); } });
