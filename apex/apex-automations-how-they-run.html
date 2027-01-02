@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-2iV4jg9dpJty5kf4aAV9rDTvP/pWhume8Cw4hBF8adI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-NPl0/PZrzajxveihvXPiUS+z4mkPmInrK0DTZJ+hYms='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -515,7 +515,7 @@ select workspace, application_id, owner parsing_schema from apex_applications;</
       <button class="btn" id="bldNext">Next step ▶</button>
       <span class="small" id="bldPos" aria-live="polite"></span>
     </div>
-    <div class="map" style="margin-top:8px;padding:0"><svg id="bldSvg" viewBox="0 0 1000 330" role="img" aria-label="Where each part of an APEX app lives, step by step"></svg></div>
+    <div class="map" style="margin-top:8px;padding:0"><svg id="bldSvg" viewBox="0 0 1000 424" role="img" aria-label="Where each part of an APEX app lives, step by step"></svg></div>
     <div class="say" id="bldSay" aria-live="polite"></div>
     <div class="wrap" style="margin-top:10px"><table>
       <thead><tr><th>Part of your app</th><th>Where it lives</th></tr></thead>
@@ -524,9 +524,10 @@ select workspace, application_id, owner parsing_schema from apex_applications;</
         <tr><td>Your tables and their data</td><td><code>{your_schema}</code></td></tr>
         <tr><td>The SQL and PL/SQL your pages and automations run</td><td>Runs as <code>{your_schema}</code>, the app's <b>parsing schema</b></td></tr>
         <tr><td>Who can sign in to App Builder or the app</td><td>APEX users: rows in <code>APEX_{version}</code>'s tables</td></tr>
+        <tr><td>The web door (ORDS)</td><td>ORDS logs in as <code>ORDS_PUBLIC_USER</code> and acts as <code>APEX_PUBLIC_USER</code>. Neither owns anything of yours; <code>ORDS_METADATA</code> holds only ORDS's own REST setup</td></tr>
       </tbody>
     </table></div>
-    <p class="small" style="margin:8px 0 0"><b>Why not use APEX_{version}?</b> It is locked, it holds APEX's own code, and only APEX's built-in apps (App Builder, SQL Workshop and the rest, in the INTERNAL workspace) run as it. An upgrade replaces it with a new one (APEX_240200 for 24.2), so anything of yours in it would be lost. Tested in the lab: the lab's app runs as <code>{your_schema}</code>, all 16 of APEX's own INTERNAL apps run as <code>APEX_{version}</code>, and the app's 12 pages are rows in APEX's tables <span class="tag tested">tested</span>. Steps 1 and 2 can be one: "Create Workspace" can create the schema for you <span class="tag inferred">inferred</span> from APEX's documentation.</p>
+    <p class="small" style="margin:8px 0 0"><b>Why not use APEX_{version}?</b> It is locked, it holds APEX's own code, and only APEX's built-in apps (App Builder, SQL Workshop and the rest, in the INTERNAL workspace) run as it. An upgrade replaces it with a new one (APEX_240200 for 24.2), so anything of yours in it would be lost. Tested in the lab: the lab's app runs as <code>{your_schema}</code>, all 16 of APEX's own INTERNAL apps run as <code>APEX_{version}</code>, and the app's 12 pages are rows in APEX's tables <span class="tag tested">tested</span>. ORDS: <code>PROXY_USERS</code> shows <code>ORDS_PUBLIC_USER</code> may connect as <code>APEX_PUBLIC_USER</code> (and as <code>APEX_PUBLIC_ROUTER</code> and a REST-enabled schema), and at the check there were 2 sessions as each from "Oracle REST Data Services" <span class="tag tested">tested</span>. Steps 1 and 2 can be one: "Create Workspace" can create the schema for you <span class="tag inferred">inferred</span> from APEX's documentation.</p>
   </div>
   <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: one runner, whose jobs it runs</b> (click to open)</summary>
     <p style="margin-top:10px">The <span class="lg-sch"><b>scheduler</b></span> is not an APEX thing. It is the database's own job runner, owned by SYS, and it runs <b>every owner's jobs</b>: Oracle's housekeeping, APEX's jobs, ORDS's job and any job you create. APEX's automations check is just one job among them.</p>
@@ -1846,43 +1847,55 @@ const BB = {
   ws:      {x: 480, y: 74, w: 240, t: 'Workspace {workspace}', s: 'may use: {your_schema}'},
   apxusr:  {x: 480, y: 144, w: 240, t: 'APEX user {developer}', s: 'developer in {workspace}'},
   appdef:  {x: 480, y: 214, w: 240, t: 'Your app: pages, automations', s: 'rows here · parsing schema set'},
-  internal:{x: 480, y: 272, w: 240, h: 44, t: "APEX's own apps", s: 'App Builder… run as APEX_{version}'},
-  yours:   {x: 762, y: 74, w: 216, h: 120, t: '{your_schema}', s: 'a schema you own'}
+  internal:{x: 480, y: 272, w: 240, h: 44, t: "APEX's own apps", s: 'App Builder… as APEX_{version}'},
+  yours:   {x: 762, y: 74, w: 216, h: 120, t: '{your_schema}', s: 'a schema you own'},
+  ords:    {x: 24, y: 196, w: 196, t: 'ORDS in Tomcat', s: 'web gateway'},
+  opu:     {x: 266, y: 348, w: 226, t: 'ORDS_PUBLIC_USER', s: 'acts as APEX_PUBLIC_USER'},
+  ometa:   {x: 504, y: 348, w: 226, t: 'ORDS_METADATA', s: 'REST setup · idle here'}
 };
 const BLD = [
   {t: 'Start: APEX is installed', on: ['internal'], edges: [], dbu: [], ws: false, usr: false, app: false, tbl: false, run: false,
    say: 'APEX is installed: APEX_{version} holds APEX itself, and its own apps (App Builder, SQL Workshop…) run as APEX_{version}. There is no place for your app yet.'},
   {t: '1. A schema for your app', on: ['dbusers', 'yours'], edges: [['dbusers', 'yours']], dbu: ['{your_schema}'], ws: false, usr: false, app: false, tbl: false, run: false,
    say: 'A DBA runs CREATE USER {your_schema}. It is an ordinary database schema, not part of APEX yet. (Or step 2 creates it for you.)'},
-  {t: '2. A workspace that may use it', on: ['ws', 'yours'], edges: [['ws', 'yours']], dbu: ['{your_schema}'], ws: true, usr: false, app: false, tbl: false, run: false,
-   say: 'An instance admin creates the workspace {workspace} and assigns it {your_schema}. This is the link between APEX and your schema: a row in APEX\'s tables.'},
-  {t: '3. An APEX user to build with', on: ['apxusr', 'ws'], edges: [['apxusr', 'ws']], dbu: ['{your_schema}'], ws: true, usr: true, app: false, tbl: false, run: false,
+  {t: '2. A workspace that may use it', on: ['browser', 'ords', 'opu', 'ws', 'yours'], edges: [['browser', 'ords'], ['ords', 'opu'], ['opu', 'ws'], ['ws', 'yours']], dbu: ['{your_schema}'], ws: true, usr: false, app: false, tbl: false, run: false,
+   say: 'An instance admin, in a browser, creates the workspace {workspace} and assigns it {your_schema}. The request goes through ORDS, which logs in as ORDS_PUBLIC_USER and acts as APEX_PUBLIC_USER. The workspace is the link between APEX and your schema: a row in APEX\'s tables.'},
+  {t: '3. An APEX user to build with', on: ['browser', 'ords', 'opu', 'apxusr', 'ws'], edges: [['browser', 'ords'], ['ords', 'opu'], ['opu', 'apxusr'], ['apxusr', 'ws']], dbu: ['{your_schema}'], ws: true, usr: true, app: false, tbl: false, run: false,
    say: 'The workspace admin creates the developer {developer}. It is an APEX user, not a database user: it is not in DBA_USERS.'},
-  {t: '4. Create the app', on: ['browser', 'apxusr', 'appdef', 'yours'], edges: [['browser', 'apxusr'], ['appdef', 'yours']], dbu: ['{your_schema}'], ws: true, usr: true, app: true, tbl: false, run: false,
+  {t: '4. Create the app', on: ['browser', 'ords', 'opu', 'apxusr', 'appdef', 'yours'], edges: [['browser', 'ords'], ['ords', 'opu'], ['opu', 'apxusr'], ['appdef', 'yours']], dbu: ['{your_schema}'], ws: true, usr: true, app: true, tbl: false, run: false,
    say: 'In App Builder, {developer} creates an app and picks its parsing schema from the workspace\'s list: {your_schema}. The pages are saved as rows in APEX_{version}\'s tables; nothing is added to your schema yet.'},
   {t: '5. Create your tables', on: ['browser', 'yours'], edges: [['browser', 'yours']], dbu: ['{your_schema}'], ws: true, usr: true, app: true, tbl: true, run: false,
    say: 'Tables you create (in SQL Workshop, a script, or a SQL tool) land in {your_schema}. That is where your data lives.'},
-  {t: '6. The app runs', on: ['appdef', 'yours', 'dbusers'], edges: [['appdef', 'yours']], dbu: ['{your_schema}', 'APEX_PUBLIC_USER'], ws: true, usr: true, app: true, tbl: true, run: true,
-   say: 'A user opens a page: ORDS logs in as APEX_PUBLIC_USER, APEX reads the page from its tables, then runs the page\'s SQL as {your_schema}. Automations do the same, started by the scheduler instead of a browser.'}
+  {t: '6. The app runs', on: ['browser', 'ords', 'opu', 'appdef', 'yours'], edges: [['browser', 'ords'], ['ords', 'opu'], ['opu', 'appdef'], ['appdef', 'yours']], dbu: ['{your_schema}', 'APEX_PUBLIC_USER'], ws: true, usr: true, app: true, tbl: true, run: true,
+   say: 'A user opens a page: ORDS logs in as ORDS_PUBLIC_USER and acts as APEX_PUBLIC_USER, APEX reads the page from its tables, then runs the page\'s SQL as {your_schema}. Automations do the same, started by the scheduler instead of a browser, with no ORDS at all. ORDS_METADATA is not used: it holds ORDS\'s own REST setup.'}
 ];
 let bldStep = 0;
 function drawBld(){
   const s = BLD[bldStep];
-  let h = `<rect class="zone-db" x="8" y="8" width="226" height="314" rx="14"/><text class="lane" x="20" y="28">Outside the database</text>`;
-  h += `<rect class="zone-db" x="246" y="8" width="746" height="314" rx="14"/><text class="lane" x="260" y="28">Inside the database · FREEPDB1</text>`;
+  let h = `<rect class="zone-db" x="8" y="8" width="226" height="408" rx="14"/><text class="lane" x="20" y="28">Outside the database</text>`;
+  h += `<rect class="zone-db" x="246" y="8" width="746" height="408" rx="14"/><text class="lane" x="260" y="28">Inside the database · FREEPDB1</text>`;
+  h += `<rect class="zone" x="256" y="326" width="484" height="84" rx="10"/><text class="lane" x="266" y="343">ORDS · its 2 schemas</text>`;
+  h += `<text class="note" x="752" y="352">ORDS is only the web door.</text><text class="note" x="752" y="368">It holds none of your app.</text>`;
   h += `<rect class="zone" x="256" y="40" width="210" height="272" rx="10"/><text class="lane" x="266" y="58">SYS</text>`;
   h += `<rect class="zone" x="470" y="40" width="260" height="272" rx="10"/><text class="lane" x="480" y="58">APEX_{version} · APEX's tables</text>`;
   h += `<rect class="zone" x="742" y="40" width="242" height="272" rx="10"/><text class="lane" x="752" y="58">Your schema</text>`;
   const mid = k => { const b = BB[k], bh = b.h || 56; return {x: b.x + b.w / 2, y: b.y + bh / 2, l: b.x, r: b.x + b.w, t: b.y, b: b.y + bh}; };
-  s.edges.forEach(([a, c]) => { const A = mid(a), C = mid(c); h += `<path class="edge hot" d="M${A.r} ${A.y} C ${(A.r + C.l) / 2} ${A.y}, ${(A.r + C.l) / 2} ${C.y}, ${C.l} ${C.y}"/>`; });
-  const show = {dbusers: true, browser: true, internal: true, yours: bldStep >= 1, ws: s.ws, apxusr: s.usr, appdef: s.app};
+  const bp = (a, c) => { const A = mid(a), C = mid(c);
+    if (a === 'browser' && c === 'ords') return `M${A.x} ${A.b} L${C.x} ${C.t}`;
+    if (a === 'ords' && c === 'opu') return `M${A.r} ${A.y} C 244 ${A.y}, 244 ${C.y}, ${C.l} ${C.y}`;
+    if (a === 'opu' && (c === 'ws' || c === 'apxusr')) return `M${A.r - 30} ${A.t} C ${A.r - 30} 300, 466 ${C.y}, ${C.l} ${C.y}`;
+    if (a === 'opu' && c === 'appdef') return `M${A.r - 30} ${A.t} C ${A.r - 30} 300, ${C.x} 300, ${C.x} ${C.b}`;
+    if (a === 'browser' && c === 'yours') return `M${A.r} ${A.y - 10} C 480 16, 700 16, ${C.l} ${C.t + 20}`;
+    return `M${A.r} ${A.y} C ${(A.r + C.l) / 2} ${A.y}, ${(A.r + C.l) / 2} ${C.y}, ${C.l} ${C.y}`; };
+  s.edges.forEach(([a, c]) => { h += `<path class="edge hot" d="${bp(a, c)}"/>`; });
+  const show = {dbusers: true, browser: true, internal: true, ords: true, opu: true, ometa: true, yours: bldStep >= 1, ws: s.ws, apxusr: s.usr, appdef: s.app};
   Object.entries(BB).forEach(([k, b]) => {
     const bh = b.h || 56, on = s.on.includes(k);
     let sub = b.s, extra = '';
     if (k === 'dbusers') extra = s.dbu.map((u, i) => `<text class="s" x="${b.x + 12}" y="${b.y + 62 + i * 16}">✓ ${esc(u)}</text>`).join('') + (s.usr ? `<text class="s badt-s" x="${b.x + 12}" y="${b.y + 62 + s.dbu.length * 16}">✗ {developer}</text>` : '');
     if (k === 'yours') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">${s.tbl ? 'your tables and data' : 'no tables yet'}</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">${s.run ? '▶ the app\'s SQL runs here' : ''}</text><text class="s" x="${b.x + 12}" y="${b.y + 98}">${s.app ? 'pages: not here (in APEX)' : ''}</text>`;
     const cls = show[k] ? (on ? ' lit' : '') : ' mini absent';
-    h += `<g class="node o-${k === 'yours' ? 'you' : k === 'browser' ? 'ords' : k === 'dbusers' ? 'ora' : 'apx'}${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="9"/><text class="t" x="${b.x + 12}" y="${b.y + (bh > 50 ? 22 : 18)}">${esc(b.t)}</text><text class="s" x="${b.x + 12}" y="${b.y + (bh > 50 ? 40 : 34)}">${show[k] ? esc(sub) : 'not yet'}</text>${show[k] ? extra : ''}</g>`;
+    h += `<g class="node o-${k === 'yours' ? 'you' : (k === 'browser' || k === 'ords' || k === 'opu' || k === 'ometa') ? 'ords' : k === 'dbusers' ? 'ora' : 'apx'}${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="9"/><text class="t" x="${b.x + 12}" y="${b.y + (bh > 50 ? 22 : 18)}">${esc(b.t)}</text><text class="s" x="${b.x + 12}" y="${b.y + (bh > 50 ? 40 : 34)}">${show[k] ? esc(sub) : 'not yet'}</text>${show[k] ? extra : ''}</g>`;
   });
   $('#bldSvg').innerHTML = h;
   $('#bldSay').innerHTML = `<b>${esc(s.t)}.</b> ${esc(s.say)}`;
