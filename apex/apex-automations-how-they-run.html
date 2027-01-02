@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-4y2ThWI2zcNbjRdALQFzjD1/m2ZxZdOE/41nrxPpijg='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-eKV4y2inKjVrTwGupIZ8grFk7COsqtLoxXwqENw3L54='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -258,6 +258,11 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .dbg{fill:var(--panel);stroke:var(--line);stroke-dasharray:3 3}
 .dbj{fill:var(--sch)!important;font-weight:600}
 .dbv-none{opacity:.18}
+.badt-s{fill:var(--bad)!important}
+.edge.ok-e{stroke:var(--ok);stroke-width:3}
+.edge.bad-e{stroke:var(--bad);stroke-width:3;stroke-dasharray:6 4}
+.okt{fill:var(--ok)!important;font:700 18px var(--sans)}
+.badt{fill:var(--bad)!important;font:700 18px var(--sans)}
 .waves{list-style:none;margin:0;padding:0 0 0 14px;border-left:3px solid var(--line);display:grid;gap:8px}
 .wave{display:grid;gap:2px;text-align:left;width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-left-width:5px;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
 .wave[aria-pressed="true"]{background:var(--hot-soft);border-color:var(--hot)}
@@ -452,6 +457,54 @@ group  by c.name, j.owner;
 
 select pname, count(*) from v$process
 where  pname = 'CJQ0' or pname like 'J0%' group by pname;</pre>
+    </details>
+  </div>
+  <div class="card" id="nsView" style="margin-top:12px">
+    <h3 style="margin:0 0 4px">Life of a new schema: when does it get jobs?</h3>
+    <p class="small" style="margin:0 0 8px">Tested in the lab with a throwaway schema, <code>JOBS_DEMO</code>, then dropped. A new schema gets <b>no jobs</b>, and it can't create any until a DBA grants <code>CREATE JOB</code>. Step through it.</p>
+    <div class="row">
+      <button class="btn ghost" id="nsPrev">◀ Back</button>
+      <button class="btn" id="nsNext">Next step ▶</button>
+      <span class="small" id="nsPos" aria-live="polite"></span>
+    </div>
+    <div class="map" style="margin-top:8px;padding:0"><svg id="nsSvg" viewBox="0 0 1000 250" role="img" aria-label="The new schema inside the PDB, step by step"></svg></div>
+    <div class="say" id="nsSay" aria-live="polite"></div>
+    <pre id="nsSql" style="margin-top:8px"></pre>
+    <p class="small" style="margin:6px 0 0">Scripts and outputs: <code>sql/newschema/01</code> to <code>06</code> in the lab write-up. The job was created disabled, so it never ran. <span class="tag tested">tested</span></p>
+  </div>
+  <div class="card" id="wayView" style="margin-top:12px">
+    <h3 style="margin:0 0 4px">Two ways in: working in a schema directly, or through APEX</h3>
+    <p class="small" style="margin:0 0 8px">Both end up in the same schema, the same tables. What differs is <b>who you are</b> on the way. A <b>database user</b> is created with <code>CREATE USER</code> and lives in <code>DBA_USERS</code>. An <b>APEX user</b> is a row in APEX's own tables: it can't log in to the database at all. Pick a way in.</p>
+    <div class="row" role="group" aria-label="Way in" style="margin:0 0 8px">
+      <button class="chip" data-way="sql" aria-pressed="true">Directly, with a SQL tool</button>
+      <button class="chip" data-way="apex" aria-pressed="false">Through APEX, in a browser</button>
+    </div>
+    <div class="map" style="padding:0"><svg id="waySvg" viewBox="0 0 1000 380" role="img" aria-label="The path from you to your schema's tables"></svg></div>
+    <ol id="waySteps" style="margin:8px 0 0;padding-left:22px;line-height:1.6"></ol>
+    <h3 style="margin:14px 0 6px">Side by side</h3>
+    <div class="wrap"><table>
+      <thead><tr><th></th><th>Directly (a schema only)</th><th>Through APEX (a schema inside a workspace)</th></tr></thead>
+      <tbody>
+        <tr><td>Who you are</td><td>A database user, such as <code>{your_schema}</code></td><td>An APEX user, such as <code>{apex_user}</code>, in a workspace</td></tr>
+        <tr><td>Where the account lives</td><td><code>DBA_USERS</code> (SYS)</td><td>A table in <code>{apex_schema}</code> (<code>WWV_FLOW_FND_USER</code>); not in <code>DBA_USERS</code></td></tr>
+        <tr><td>Who creates it</td><td>A DBA: <code>CREATE USER</code> and <code>GRANT</code></td><td>A workspace admin, in APEX's Administration pages</td></tr>
+        <tr><td>How you get in</td><td>SQL Developer, SQL*Plus, a JDBC app: straight to the database</td><td>A browser → ORDS → the database as <code>APEX_PUBLIC_USER</code> → APEX checks your APEX user</td></tr>
+        <tr><td>What you build</td><td>Tables, views, PL/SQL, jobs: all owned by the schema</td><td>Apps, pages, automations: stored as rows in APEX's tables. Their SQL runs as the workspace's schema (the app's <b>parsing schema</b>)</td></tr>
+        <tr><td>What you're allowed to do</td><td>Database privileges (<code>GRANT CREATE TABLE</code>, <code>CREATE JOB</code>…)</td><td>APEX roles (workspace admin, developer, end user), plus whatever the parsing schema may do</td></tr>
+        <tr><td>Where your data lives</td><td colspan="2" style="text-align:center">In both cases: the schema's own tables</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin:14px 0 6px">How a schema joins APEX</h3>
+    <p style="margin:0">A schema is <b>not</b> part of APEX when you create it. APEX only uses it once an instance admin assigns it to a <b>workspace</b>. In the lab the workspace was pointed at an existing schema. APEX's "Create Workspace" page can also create a brand-new schema for you: it runs <code>CREATE USER</code> behind the scenes, so the result is an ordinary database user either way. <span class="tag inferred">inferred</span> from APEX's documentation; the lab reused an existing schema. One schema can serve several workspaces, and one workspace can use several schemas.</p>
+    <details style="margin-top:8px"><summary class="small">What the lab showed, and the query</summary>
+      <p class="small">Read-only, as SYSTEM. The lab's two APEX users (the instance admin and the lab's developer) are both <b>not</b> in <code>DBA_USERS</code>. APEX keeps its users, workspaces and workspace-to-schema map in its own tables (<code>WWV_FLOW_FND_USER</code>, <code>WWV_FLOW_COMPANIES</code>, <code>WWV_FLOW_COMPANY_SCHEMAS</code>). The lab workspace maps to one schema, <code>{your_schema}</code>, which is its app's parsing schema. That schema owns 14 tables, 2 views, a job and some code, but not the app: the app's 12 pages are rows in APEX's tables. APEX's own apps (App Builder, SQL Workshop…) run as <code>{apex_schema}</code> in the INTERNAL workspace. <span class="tag tested">tested</span></p>
+      <pre>select workspace_name, schema, applications from apex_workspace_schemas;
+select workspace_name, user_name, is_admin from apex_workspace_apex_users;
+select u.user_name,
+       case when exists (select 1 from dba_users d where d.username = u.user_name)
+            then 'YES' else 'no' end is_db_user
+from   apex_workspace_apex_users u;
+select workspace, application_id, owner parsing_schema from apex_applications;</pre>
     </details>
   </div>
   <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: one runner, whose jobs it runs</b> (click to open)</summary>
@@ -1648,6 +1701,122 @@ document.querySelectorAll('#dbView [data-inst]').forEach(b => b.addEventListener
 $('#dbSvg').addEventListener('click', e => { const g = e.target.closest('[data-db]'); if (g) { dbPick = g.dataset.db; drawDb(); } });
 $('#dbSvg').addEventListener('keydown', e => { const g = e.target.closest('[data-db]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dbPick = g.dataset.db; drawDb(); } });
 drawDb();
+
+/* ---------- 1c. life of a new schema ---------- */
+const NS = [
+  {t: 'Before: the schema doesn\'t exist', exists: false, priv: '', jobs: 0, dev: '-', dba: 'JOBS_DEMO: not there', call: null,
+   say: 'The PDB has its usual owners: SYS with 23 jobs, {apex_schema} with 18, ORDS_METADATA with 1, and your other schemas.',
+   sql: '-- nothing yet'},
+  {t: '1. CREATE USER', exists: true, priv: 'CREATE SESSION', jobs: 0, dev: '-', dba: 'JOBS_DEMO: 0 jobs', call: null,
+   say: 'A DBA creates the schema and lets it log in. It owns nothing yet: 0 jobs, no roles, one privilege. Creating a user never creates jobs.',
+   sql: "-- as SYSTEM\ncreate user jobs_demo identified by \"...\";\ngrant create session to jobs_demo;\n\nselect count(*) from dba_scheduler_jobs where owner = 'JOBS_DEMO';   -- 0\nselect privilege from dba_sys_privs where grantee = 'JOBS_DEMO';   -- CREATE SESSION"},
+  {t: '2. Try to create a job: refused', exists: true, priv: 'CREATE SESSION', jobs: 0, dev: 'sees 0 jobs', dba: 'JOBS_DEMO: 0 jobs', call: 'no',
+   say: 'Logged in as the new schema, it sees 0 jobs, not even APEX\'s or SYS\'s. Calling DBMS_SCHEDULER.CREATE_JOB fails: the package checks for the CREATE JOB privilege.',
+   sql: "-- as JOBS_DEMO\nselect count(*) from user_scheduler_jobs;   -- 0\nselect count(*) from all_scheduler_jobs;    -- 0\n\nbegin\n  dbms_scheduler.create_job(job_name => 'DEMO_JOB', job_type => 'PLSQL_BLOCK',\n    job_action => 'begin null; end;', repeat_interval => 'FREQ=DAILY', enabled => false);\nend;\n/\nORA-27486: insufficient privileges\nORA-06512: at \"SYS.DBMS_ISCHED\", line 191\nORA-06512: at \"SYS.DBMS_SCHEDULER\", line 332"},
+  {t: '3. GRANT CREATE JOB', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 0, dev: 'sees 0 jobs', dba: 'JOBS_DEMO: 0 jobs', call: null,
+   say: 'A DBA grants the privilege. Still 0 jobs: the grant only allows the schema to create them.',
+   sql: "-- as SYSTEM\ngrant create job to jobs_demo;\n\nselect privilege from dba_sys_privs where grantee = 'JOBS_DEMO';\n-- CREATE JOB\n-- CREATE SESSION"},
+  {t: '4. Try again: the job is created', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 1, dev: 'sees 1 job: its own', dba: 'JOBS_DEMO: 1 job', call: 'yes',
+   say: 'The same call now works. The job is owned by JOBS_DEMO and stored in SYS\'s job list. The schema sees exactly one job, its own: ALL_SCHEDULER_JOBS still shows nobody else\'s.',
+   sql: "-- as JOBS_DEMO, the same create_job call\nPL/SQL procedure successfully completed.\n\nselect job_name, enabled, state from user_scheduler_jobs;\n-- DEMO_JOB  FALSE  DISABLED\nselect owner, count(*) from all_scheduler_jobs group by owner;\n-- JOBS_DEMO  1"},
+  {t: '5. The DBA\'s view', exists: true, priv: 'CREATE SESSION, CREATE JOB', jobs: 1, dev: 'sees 1 job: its own', dba: 'JOBS_DEMO: 1 job, among all', call: null, dbaAll: true,
+   say: 'A DBA sees the new job next to everyone else\'s. It runs (if enabled) on the same CJQ0 and job workers as APEX\'s and SYS\'s jobs.',
+   sql: "-- as SYSTEM\nselect owner, count(*) from dba_scheduler_jobs group by owner;\n-- APEX_240100    18\n-- BATCH_OPS       1\n-- JOBS_DEMO       1\n-- LAB_DATA        1\n-- ORDS_METADATA   1\n-- SYS            23"},
+  {t: '6. DROP USER ... CASCADE', exists: false, priv: '', jobs: 0, dev: '-', dba: 'JOBS_DEMO: gone', call: null,
+   say: 'Dropping the schema with CASCADE also drops the jobs it owns. Nothing is left.',
+   sql: "-- as SYSTEM\ndrop user jobs_demo cascade;\n\nselect count(*) from dba_scheduler_jobs where owner = 'JOBS_DEMO';   -- 0\nselect count(*) from dba_users where username = 'JOBS_DEMO';          -- 0"}
+];
+let nsStep = 0;
+function drawNs(){
+  const s = NS[nsStep];
+  let h = `<rect class="zone-db" x="8" y="8" width="984" height="234" rx="14"/><text class="lane" x="22" y="28">FREEPDB1 · inside the PDB</text>`;
+  h += `<rect class="zone" x="20" y="38" width="300" height="196" rx="10"/><text class="lane" x="30" y="56">SYS · owns the scheduler</text>`;
+  h += `<g class="node o-ora"><rect x="32" y="66" width="276" height="70" rx="9"/><text class="t" x="44" y="88">DBMS_SCHEDULER</text><text class="s" x="44" y="106">checks: may this schema own jobs?</text><text class="s" x="44" y="124">then writes to the job list</text></g>`;
+  h += `<g class="node o-ora${s.jobs ? ' lit' : ''}"><rect x="32" y="148" width="276" height="74" rx="9"/><text class="t" x="44" y="170">Job list (SCHEDULER$_JOB)</text><text class="s" x="44" y="188">JOBS_DEMO rows: ${s.jobs}</text><text class="s" x="44" y="206">+ SYS 23 · APEX 18 · ORDS 1 · others 2</text></g>`;
+  h += `<rect class="zone" x="340" y="38" width="330" height="196" rx="10"/><text class="lane" x="350" y="56">Yours · schemas you create</text>`;
+  if (s.exists) {
+    h += `<g class="node o-you${nsStep === 1 || nsStep === 3 ? ' lit' : ''}"><rect x="354" y="70" width="302" height="94" rx="9"/><text class="t" x="366" y="92">JOBS_DEMO</text><text class="s" x="366" y="112">privileges: ${esc(s.priv)}</text><text class="s dbj" x="366" y="132">⚙ ${s.jobs ? '1 job: DEMO_JOB (disabled)' : '0 jobs'}</text><text class="s" x="366" y="152">it ${esc(s.dev)}</text></g>`;
+  } else {
+    h += `<g class="node o-you mini absent"><rect x="354" y="70" width="302" height="94" rx="9"/><text class="t" x="366" y="92">JOBS_DEMO</text><text class="s" x="366" y="112">${nsStep === 0 ? 'not created yet' : 'dropped'}</text></g>`;
+  }
+  h += `<g class="node o-you"><rect x="354" y="176" width="302" height="46" rx="9"/><text class="t" x="366" y="196">{your_schema} and others</text><text class="s" x="366" y="213">untouched</text></g>`;
+  if (s.call) {
+    const ok = s.call === 'yes';
+    h += `<path class="edge ${ok ? 'ok-e' : 'bad-e'}" d="M354 117 C 330 117, 330 101, 308 101"/>`;
+    h += `<text class="${ok ? 'okt' : 'badt'}" x="322" y="90" text-anchor="middle">${ok ? '✓' : '✗'}</text>`;
+  }
+  h += `<rect class="zone" x="690" y="38" width="290" height="196" rx="10"/><text class="lane" x="700" y="56">Who sees what</text>`;
+  h += `<g class="node o-you"><rect x="702" y="66" width="266" height="70" rx="9"/><text class="t" x="714" y="88">JOBS_DEMO itself</text><text class="s" x="714" y="106">USER_ / ALL_SCHEDULER_JOBS</text><text class="s" x="714" y="124">${esc(s.dev)}</text></g>`;
+  h += `<g class="node o-ora${s.dbaAll ? ' lit' : ''}"><rect x="702" y="148" width="266" height="74" rx="9"/><text class="t" x="714" y="170">A DBA</text><text class="s" x="714" y="188">DBA_SCHEDULER_JOBS</text><text class="s" x="714" y="206">${esc(s.dba)}</text></g>`;
+  $('#nsSvg').innerHTML = h;
+  $('#nsSay').innerHTML = `<b>${esc(s.t)}.</b> ${esc(s.say)}`;
+  $('#nsSql').textContent = s.sql;
+  $('#nsPos').textContent = `Step ${nsStep} of ${NS.length - 1}`;
+  $('#nsPrev').disabled = nsStep === 0; $('#nsNext').disabled = nsStep === NS.length - 1;
+}
+$('#nsPrev').addEventListener('click', () => { if (nsStep > 0) { nsStep--; drawNs(); } });
+$('#nsNext').addEventListener('click', () => { if (nsStep < NS.length - 1) { nsStep++; drawNs(); } });
+drawNs();
+
+/* ---------- 1d. two ways in ---------- */
+const WAYB = {
+  sqltool: {x: 24, y: 80, w: 206, t: 'SQL tool', s: 'SQL Developer, SQL*Plus', o: 'ords'},
+  browser: {x: 24, y: 196, w: 206, t: 'Browser', s: 'App Builder, your app', o: 'ords'},
+  ords:    {x: 24, y: 286, w: 206, t: 'ORDS in Tomcat', s: 'web gateway', o: 'ords'},
+  dbusers: {x: 284, y: 96, w: 196, h: 110, t: 'DBA_USERS', s: 'database users', o: 'ora'},
+  apxusr:  {x: 512, y: 72, w: 232, t: 'APEX users', s: 'ADMIN, {apex_user}', o: 'apx'},
+  ws:      {x: 512, y: 142, w: 232, t: 'Workspaces', s: 'INTERNAL, {workspace}', o: 'apx'},
+  wsmap:   {x: 512, y: 212, w: 232, t: 'Workspace → schema', s: '{workspace} → {your_schema}', o: 'apx'},
+  apps:    {x: 512, y: 282, w: 232, t: 'Apps and their pages', s: 'rows here · run as {your_schema}', o: 'apx'},
+  yours:   {x: 782, y: 96, w: 196, h: 110, t: '{your_schema}', s: 'your tables and code', o: 'you'}
+};
+const WAYS = {
+  sql: {on: ['sqltool', 'dbusers', 'yours'], edges: [['sqltool', 'dbusers'], ['dbusers', 'yours']],
+    steps: ['You open a SQL tool and log in as <code>{your_schema}</code> with its database password.',
+            'The database checks <code>DBA_USERS</code>: <code>{your_schema}</code> is a database user, so you\'re in.',
+            'You work straight in the schema: create tables, write PL/SQL, create jobs (with <code>CREATE JOB</code>). APEX isn\'t involved at all, and works the same with or without it.']},
+  apex: {on: ['browser', 'ords', 'dbusers', 'apxusr', 'ws', 'wsmap', 'apps', 'yours'],
+    edges: [['browser', 'ords'], ['ords', 'dbusers'], ['dbusers', 'apxusr'], ['apxusr', 'ws'], ['ws', 'wsmap'], ['wsmap', 'apps'], ['apps', 'yours']],
+    steps: ['You open App Builder in a browser and sign in as the APEX user <code>{apex_user}</code> of workspace <code>{workspace}</code>.',
+            'ORDS connects to the database as <code>APEX_PUBLIC_USER</code>: that is the only database login on this path.',
+            'APEX checks <code>{apex_user}</code> in its own users table. That name is not in <code>DBA_USERS</code>: you could not log in to the database with it.',
+            'APEX looks up which schemas the workspace may use: <code>{your_schema}</code>.',
+            'What you build (apps, pages, automations) is saved as rows in APEX\'s tables, not in your schema.',
+            'When a page or automation runs, its SQL runs as the parsing schema <code>{your_schema}</code>, on the same tables as the direct way.']}
+};
+let wayMode = 'sql';
+function drawWay(){
+  const m = WAYS[wayMode], B = WAYB;
+  let h = `<rect class="zone-db" x="8" y="8" width="236" height="364" rx="14"/><text class="lane" x="20" y="28">Outside the database</text>`;
+  h += `<rect class="zone-db" x="262" y="8" width="730" height="364" rx="14"/><text class="lane" x="276" y="28">Inside the database · FREEPDB1</text>`;
+  h += `<rect class="zone" x="274" y="40" width="216" height="322" rx="10"/><text class="lane" x="284" y="58">SYS</text>`;
+  h += `<rect class="zone" x="500" y="40" width="256" height="322" rx="10"/><text class="lane" x="510" y="58">{apex_schema} · APEX's tables</text>`;
+  h += `<rect class="zone" x="768" y="40" width="216" height="322" rx="10"/><text class="lane" x="778" y="58">Your schema</text>`;
+  const mid = k => { const b = B[k]; return {x: b.x + b.w / 2, y: b.y + (b.h || 56) / 2, r: b.x + b.w, l: b.x, t: b.y, b: b.y + (b.h || 56)}; };
+  const path = (a, c) => { const A = mid(a), C = mid(c);
+    if (a === 'browser' && c === 'ords') return `M${A.x} ${A.b} L${C.x} ${C.t}`;
+    if (a === 'ords' && c === 'dbusers') return `M${A.r} ${A.y} C 260 ${A.y}, 260 ${C.b - 20}, ${C.l} ${C.b - 20}`;
+    if (a === 'dbusers' && c === 'yours') return `M${A.r} ${A.y - 20} C 620 30, 650 30, ${C.l} ${C.y - 20}`;
+    if (a === 'sqltool' && c === 'dbusers') return `M${A.r} ${A.y} L${C.l} ${A.y}`;
+    if (a === 'dbusers' && c === 'apxusr') return `M${A.r} ${A.y} C 496 ${A.y}, 496 ${C.y}, ${C.l} ${C.y}`;
+    if (a === 'apps' && c === 'yours') return `M${A.r} ${A.y} C 764 ${A.y}, 764 ${C.b - 20}, ${C.l} ${C.b - 20}`;
+    return `M${A.x} ${A.b} L${C.x} ${C.t}`; };
+  m.edges.forEach(([a, c]) => { h += `<path class="edge hot" d="${path(a, c)}"/>`; });
+  Object.entries(B).forEach(([k, b]) => {
+    const on = m.on.includes(k), bh = b.h || 56;
+    let extra = '';
+    if (k === 'dbusers') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">✓ {your_schema}</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">✓ APEX_PUBLIC_USER</text><text class="s badt-s" x="${b.x + 12}" y="${b.y + 98}">✗ {apex_user} (not here)</text>`;
+    if (k === 'yours') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">tables, views, PL/SQL</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">jobs (with CREATE JOB)</text><text class="s" x="${b.x + 12}" y="${b.y + 98}">not the app's pages</text>`;
+    h += `<g class="node o-${b.o}${on ? ' lit' : ' dbv-none'}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="9"/><text class="t" x="${b.x + 12}" y="${b.y + 22}">${esc(b.t)}</text><text class="s" x="${b.x + 12}" y="${b.y + 40}">${esc(b.s)}</text>${extra}</g>`;
+  });
+  if (wayMode === 'apex') h += `<text class="note" x="782" y="250">Same tables as the direct way.</text><text class="note" x="782" y="266">APEX reaches them as the</text><text class="note" x="782" y="282">app's parsing schema.</text>`;
+  else h += `<text class="note" x="782" y="250">You log in as the schema</text><text class="note" x="782" y="266">itself. No workspace,</text><text class="note" x="782" y="282">no APEX user.</text>`;
+  $('#waySvg').innerHTML = h;
+  $('#waySteps').innerHTML = m.steps.map(s => `<li>${s}</li>`).join('');
+}
+document.querySelectorAll('#wayView [data-way]').forEach(b => b.addEventListener('click', () => {
+  wayMode = b.dataset.way; document.querySelectorAll('#wayView [data-way]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWay(); }));
+drawWay();
 
 /* ---------- 2. player ---------- */
 const DISP = '{apex_schema}.ORACLE_APEX_AUTOMATIONS  SCHEDULED';
