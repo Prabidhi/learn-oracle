@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-eKV4y2inKjVrTwGupIZ8grFk7COsqtLoxXwqENw3L54='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-2iV4jg9dpJty5kf4aAV9rDTvP/pWhume8Cw4hBF8adI='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -321,7 +321,7 @@ footer{color:var(--muted);font-size:.8rem}
       <thead><tr><th>Placeholder</th><th>What it is</th><th>In the practice lab</th></tr></thead>
       <tbody>
         <tr><td><code>{your_schema}</code></td><td>Your app's schema: the database account that owns your tables and that APEX runs your code as (the app's "parsing schema").</td><td><code>LAB_DATA</code></td></tr>
-        <tr><td><code>{apex_schema}</code></td><td>The schema APEX itself is installed in. Its name includes the APEX version, so it changes when APEX is upgraded.</td><td><code>APEX_240100</code> (APEX 24.1)</td></tr>
+        <tr><td><code>APEX_{version}</code></td><td>The schema APEX itself is installed in. You don't choose it: the installer names it after the APEX version, as <code>APEX_</code> + year + release + <code>00</code>. An upgrade creates the next one alongside. Check yours: <code>select version_no from apex_release;</code> gives the version (24.1.0 in the lab), and a DBA can list it with <code>select username from dba_users where username like 'APEX\_2%' escape '\';</code></td><td><code>APEX_240100</code> (APEX 24.1); APEX 24.2 uses <code>APEX_240200</code></td></tr>
         <tr><td><code>{app_id}</code></td><td>Your APEX application's number.</td><td><code>100</code></td></tr>
         <tr><td><code>{your_automation}</code></td><td>The name you give an automation in App Builder.</td><td>Automation Run Logger</td></tr>
         <tr><td><code>{automation_static_id}</code></td><td>The Static ID you give the automation; the APEX_AUTOMATION API uses it.</td><td><code>automation-run-logger</code></td></tr>
@@ -362,7 +362,7 @@ footer{color:var(--muted);font-size:.8rem}
       <svg id="mapSvg" viewBox="0 0 1000 486" role="group" aria-label="Map of how an APEX automation is set up and how it runs"></svg>
       <div class="legend">
         <span class="lg-ords"><b>ORDS / Tomcat</b> (web only)</span>
-        <span class="lg-apx"><b>Owned by APEX</b> ({apex_schema})</span>
+        <span class="lg-apx"><b>Owned by APEX</b> (APEX_{version})</span>
         <span class="lg-sch"><b>Database scheduler</b></span>
         <span class="lg-you"><b>Your schema</b> ({your_schema})</span>
       </div>
@@ -403,7 +403,7 @@ footer{color:var(--muted);font-size:.8rem}
       <li><button class="wave o-ora-b" data-wave="pdb" aria-pressed="false"><span class="wd">2025-10-28 · 15:35</span><b>The PDB is created</b><span>PDBADMIN, the PDB's own admin account (locked in the lab).</span></button></li>
       <li><button class="wave o-ords-b" data-wave="ords" aria-pressed="false"><span class="wd">2025-11-22</span><b>The ORDS installer runs</b><span>ORDS_METADATA (ORDS's settings and REST definitions) and ORDS_PUBLIC_USER (its login).</span></button></li>
       <li><button class="wave o-you-b" data-wave="you" aria-pressed="false"><span class="wd">2026-11-06 to 11-18</span><b>You run CREATE USER</b><span>7 application schemas, such as {your_schema}. The only wave made for your own needs.</span></button></li>
-      <li><button class="wave o-apx-b" data-wave="apex" aria-pressed="false"><span class="wd">2026-11-11 · 14:05, all in one minute</span><b>The APEX installer runs</b><span>APEX_240100 ({apex_schema}: the name carries the version, so APEX 24.2 would add APEX_240200), APEX_PUBLIC_USER, APEX_PUBLIC_ROUTER and FLOWS_FILES.</span></button></li>
+      <li><button class="wave o-apx-b" data-wave="apex" aria-pressed="false"><span class="wd">2026-11-11 · 14:05, all in one minute</span><b>The APEX installer runs</b><span>APEX_240100 (APEX 24.1; the name carries the version, so APEX 24.2 would add APEX_240200), APEX_PUBLIC_USER, APEX_PUBLIC_ROUTER and FLOWS_FILES.</span></button></li>
     </ol>
     <p class="small" style="margin:8px 0 0">Dates are by the lab database's clock. <code>ORACLE_MAINTAINED = 'Y'</code> in <code>DBA_USERS</code> marks a schema an Oracle installer made: true for the 34 and for APEX's 4, false for ORDS's 2 and for yours. Which of the 34 you get depends on the version and edition, so a 19c database has a different list. <span class="tag tested">tested</span> read-only, as SYSTEM.</p>
     <details style="margin-top:8px"><summary class="small">What the 34 "Oracle's own" schemas are for</summary>
@@ -485,8 +485,8 @@ where  pname = 'CJQ0' or pname like 'J0%' group by pname;</pre>
     <div class="wrap"><table>
       <thead><tr><th></th><th>Directly (a schema only)</th><th>Through APEX (a schema inside a workspace)</th></tr></thead>
       <tbody>
-        <tr><td>Who you are</td><td>A database user, such as <code>{your_schema}</code></td><td>An APEX user, such as <code>{apex_user}</code>, in a workspace</td></tr>
-        <tr><td>Where the account lives</td><td><code>DBA_USERS</code> (SYS)</td><td>A table in <code>{apex_schema}</code> (<code>WWV_FLOW_FND_USER</code>); not in <code>DBA_USERS</code></td></tr>
+        <tr><td>Who you are</td><td>A database user, such as <code>{your_schema}</code></td><td>An APEX user, such as <code>{developer}</code>, in a workspace</td></tr>
+        <tr><td>Where the account lives</td><td><code>DBA_USERS</code> (SYS)</td><td>A table in <code>APEX_{version}</code> (<code>WWV_FLOW_FND_USER</code>); not in <code>DBA_USERS</code></td></tr>
         <tr><td>Who creates it</td><td>A DBA: <code>CREATE USER</code> and <code>GRANT</code></td><td>A workspace admin, in APEX's Administration pages</td></tr>
         <tr><td>How you get in</td><td>SQL Developer, SQL*Plus, a JDBC app: straight to the database</td><td>A browser → ORDS → the database as <code>APEX_PUBLIC_USER</code> → APEX checks your APEX user</td></tr>
         <tr><td>What you build</td><td>Tables, views, PL/SQL, jobs: all owned by the schema</td><td>Apps, pages, automations: stored as rows in APEX's tables. Their SQL runs as the workspace's schema (the app's <b>parsing schema</b>)</td></tr>
@@ -497,7 +497,7 @@ where  pname = 'CJQ0' or pname like 'J0%' group by pname;</pre>
     <h3 style="margin:14px 0 6px">How a schema joins APEX</h3>
     <p style="margin:0">A schema is <b>not</b> part of APEX when you create it. APEX only uses it once an instance admin assigns it to a <b>workspace</b>. In the lab the workspace was pointed at an existing schema. APEX's "Create Workspace" page can also create a brand-new schema for you: it runs <code>CREATE USER</code> behind the scenes, so the result is an ordinary database user either way. <span class="tag inferred">inferred</span> from APEX's documentation; the lab reused an existing schema. One schema can serve several workspaces, and one workspace can use several schemas.</p>
     <details style="margin-top:8px"><summary class="small">What the lab showed, and the query</summary>
-      <p class="small">Read-only, as SYSTEM. The lab's two APEX users (the instance admin and the lab's developer) are both <b>not</b> in <code>DBA_USERS</code>. APEX keeps its users, workspaces and workspace-to-schema map in its own tables (<code>WWV_FLOW_FND_USER</code>, <code>WWV_FLOW_COMPANIES</code>, <code>WWV_FLOW_COMPANY_SCHEMAS</code>). The lab workspace maps to one schema, <code>{your_schema}</code>, which is its app's parsing schema. That schema owns 14 tables, 2 views, a job and some code, but not the app: the app's 12 pages are rows in APEX's tables. APEX's own apps (App Builder, SQL Workshop…) run as <code>{apex_schema}</code> in the INTERNAL workspace. <span class="tag tested">tested</span></p>
+      <p class="small">Read-only, as SYSTEM. The lab's two APEX users (the instance admin and the lab's developer) are both <b>not</b> in <code>DBA_USERS</code>. APEX keeps its users, workspaces and workspace-to-schema map in its own tables (<code>WWV_FLOW_FND_USER</code>, <code>WWV_FLOW_COMPANIES</code>, <code>WWV_FLOW_COMPANY_SCHEMAS</code>). The lab workspace maps to one schema, <code>{your_schema}</code>, which is its app's parsing schema. That schema owns 14 tables, 2 views, a job and some code, but not the app: the app's 12 pages are rows in APEX's tables. APEX's own apps (App Builder, SQL Workshop…) run as <code>APEX_{version}</code> in the INTERNAL workspace. <span class="tag tested">tested</span></p>
       <pre>select workspace_name, schema, applications from apex_workspace_schemas;
 select workspace_name, user_name, is_admin from apex_workspace_apex_users;
 select u.user_name,
@@ -506,6 +506,27 @@ select u.user_name,
 from   apex_workspace_apex_users u;
 select workspace, application_id, owner parsing_schema from apex_applications;</pre>
     </details>
+  </div>
+  <div class="card" id="bldView" style="margin-top:12px">
+    <h3 style="margin:0 0 4px">Building an APEX app: which schema does it use?</h3>
+    <p class="small" style="margin:0 0 8px"><b>Your own schema, never APEX's.</b> The app's pages are saved in APEX's tables, but its SQL runs in a schema you give the workspace. Step through how an app comes to life.</p>
+    <div class="row">
+      <button class="btn ghost" id="bldPrev">◀ Back</button>
+      <button class="btn" id="bldNext">Next step ▶</button>
+      <span class="small" id="bldPos" aria-live="polite"></span>
+    </div>
+    <div class="map" style="margin-top:8px;padding:0"><svg id="bldSvg" viewBox="0 0 1000 330" role="img" aria-label="Where each part of an APEX app lives, step by step"></svg></div>
+    <div class="say" id="bldSay" aria-live="polite"></div>
+    <div class="wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Part of your app</th><th>Where it lives</th></tr></thead>
+      <tbody>
+        <tr><td>Pages, items, buttons, automations (the app's <b>definition</b>)</td><td>Rows in <code>APEX_{version}</code>'s tables</td></tr>
+        <tr><td>Your tables and their data</td><td><code>{your_schema}</code></td></tr>
+        <tr><td>The SQL and PL/SQL your pages and automations run</td><td>Runs as <code>{your_schema}</code>, the app's <b>parsing schema</b></td></tr>
+        <tr><td>Who can sign in to App Builder or the app</td><td>APEX users: rows in <code>APEX_{version}</code>'s tables</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small" style="margin:8px 0 0"><b>Why not use APEX_{version}?</b> It is locked, it holds APEX's own code, and only APEX's built-in apps (App Builder, SQL Workshop and the rest, in the INTERNAL workspace) run as it. An upgrade replaces it with a new one (APEX_240200 for 24.2), so anything of yours in it would be lost. Tested in the lab: the lab's app runs as <code>{your_schema}</code>, all 16 of APEX's own INTERNAL apps run as <code>APEX_{version}</code>, and the app's 12 pages are rows in APEX's tables <span class="tag tested">tested</span>. Steps 1 and 2 can be one: "Create Workspace" can create the schema for you <span class="tag inferred">inferred</span> from APEX's documentation.</p>
   </div>
   <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: one runner, whose jobs it runs</b> (click to open)</summary>
     <p style="margin-top:10px">The <span class="lg-sch"><b>scheduler</b></span> is not an APEX thing. It is the database's own job runner, owned by SYS, and it runs <b>every owner's jobs</b>: Oracle's housekeeping, APEX's jobs, ORDS's job and any job you create. APEX's automations check is just one job among them.</p>
@@ -541,7 +562,7 @@ scheduler.scheduleAtFixedRate(apexCheck, 0, 2, TimeUnit.MINUTES);         // pie
       <thead><tr><th>Owner</th><th>Jobs</th><th>Enabled</th><th>What they are</th></tr></thead>
       <tbody>
         <tr><td><code>SYS</code></td><td>26</td><td>15</td><td>Oracle's own housekeeping, installed with the database. 23 are permanent; 3 maintenance-task jobs (<code>ORA$AT_…</code>) exist only while a maintenance window is open, as one was at this check.</td></tr>
-        <tr><td><code>{apex_schema}</code></td><td>18</td><td>12</td><td>APEX's jobs, including <code>ORACLE_APEX_AUTOMATIONS</code> (section 2)</td></tr>
+        <tr><td><code>APEX_{version}</code></td><td>18</td><td>12</td><td>APEX's jobs, including <code>ORACLE_APEX_AUTOMATIONS</code> (section 2)</td></tr>
         <tr><td><code>ORDS_METADATA</code></td><td>1</td><td>1</td><td>ORDS's own cleanup job</td></tr>
         <tr><td>your schemas</td><td>2</td><td>0</td><td>Jobs made earlier in the lab with <code>DBMS_SCHEDULER.CREATE_JOB</code> (section 8), now switched off or finished</td></tr>
       </tbody>
@@ -556,7 +577,7 @@ scheduler.scheduleAtFixedRate(apexCheck, 0, 2, TimeUnit.MINUTES);         // pie
         <tr><td><code>ORA$AUTOTASK_CLEAN</code></td><td>SYS</td><td><code>DAILY_PURGE_SCHEDULE</code></td><td>Cleans up after those maintenance tasks</td></tr>
         <tr><td><code>BSLN_MAINTAIN_STATS_JOB</code></td><td>SYS</td><td>its own schedule</td><td>Keeps performance baselines up to date</td></tr>
         <tr><td><code>ORDS_HOUSEKEEPING_JOB</code></td><td>ORDS_METADATA</td><td><code>FREQ=HOURLY;INTERVAL=1</code></td><td>ORDS's cleanup. It runs inside the database, not in Tomcat.</td></tr>
-        <tr><td><code>ORACLE_APEX_AUTOMATIONS</code></td><td>{apex_schema}</td><td><code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code></td><td>The automations check, the subject of this page</td></tr>
+        <tr><td><code>ORACLE_APEX_AUTOMATIONS</code></td><td>APEX_{version}</td><td><code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code></td><td>The automations check, the subject of this page</td></tr>
         <tr><td>your own job</td><td>{your_schema}</td><td>whatever you set</td><td>A job you create yourself; a DBA sees it next to all of the above</td></tr>
       </tbody>
     </table></div>
@@ -598,14 +619,14 @@ select name, value from v$parameter where name = 'job_queue_processes';</pre></d
     <div class="map"><svg id="fanSvg" role="img" aria-label="The scheduler runs one APEX job, which fans out to every automation and starts a one-off job for each one that is due"></svg></div>
     <div class="legend">
       <span class="lg-sch"><b>Database scheduler</b></span>
-      <span class="lg-apx"><b>Owned by APEX</b> ({apex_schema})</span>
+      <span class="lg-apx"><b>Owned by APEX</b> (APEX_{version})</span>
       <span class="lg-you"><b>Your automations</b></span>
       <span style="color:var(--hot)"><b>Due at this check</b></span>
     </div>
     <div class="card detail" style="margin-top:10px" aria-live="polite"><h3 id="fWhatT">What am I looking at?</h3><p class="small" id="fWhatWho" hidden style="margin:0 0 4px"></p><p id="fWhatP" style="margin:0">Each zone says who owns it. Click any box for what it does. Click a <b>SQL ▸</b> chip to open its query right in the picture (click again to close), or <b>why every 2 min? ▸</b></p><pre id="fWhatQ" hidden></pre><div class="row" id="fWhatCopyRow" hidden style="margin:6px 0 0"><button class="btn ghost" data-copy="fWhatQ">Copy query</button><span class="small" aria-live="polite" data-copymsg="fWhatQ"></span></div></div>
     <details class="fkey"><summary><b>More detail on each zone, box and line</b></summary>
       <dl>
-        <dt>Outer boxes</dt><dd>Where things live. Everything is inside the database: the scheduler (owned by SYS), APEX's own schema {apex_schema} (the check, the automation settings, the jobs it creates), and your app schemas, where the automation's code runs. ORDS and the browser are not involved in a run.</dd>
+        <dt>Outer boxes</dt><dd>Where things live. Everything is inside the database: the scheduler (owned by SYS), APEX's own schema APEX_{version} (the check, the automation settings, the jobs it creates), and your app schemas, where the automation's code runs. ORDS and the browser are not involved in a run.</dd>
         <dt><span class="lg-sch">DBMS_SCHEDULER</span></dt><dd>The database's job scheduler (the PL/SQL package that controls jobs; you <i>see</i> its jobs in the view DBA_SCHEDULER_JOBS, section 3). APEX gave one job a repeat interval, <b>by default</b> FREQ=MINUTELY;INTERVAL=2;BYSECOND=5 (what the APEX 24.1 installer set in the lab; a DBA can change it, see section 5): run ORACLE_APEX_AUTOMATIONS every 2 minutes, at 5 seconds past the minute. The scheduler works out each NEXT_RUN_DATE from that and starts the job when it arrives: 00:59:05, 01:01:05, 01:03:05… If the database is down at that moment, nothing runs then; the job runs once the database is back.</dd>
         <dt><span class="lg-apx">ORACLE_APEX_AUTOMATIONS</span></dt><dd>The one permanent APEX job. "checks" counts how many times it has run. Each run looks at every automation, in every app and workspace.</dd>
         <dt><span class="lg-you">Automation 1, 2, 3…</span></dt><dd>Your automations as App Builder stores them, grouped by workspace: rows in APEX's tables with a schedule, a status and a next due time. They are not scheduler jobs. Their schedule can be minutes, hourly, daily or weekly; the 2-minute check only decides how soon after the due time a run can start.</dd>
@@ -651,7 +672,7 @@ select name, value from v$parameter where name = 'job_queue_processes';</pre></d
       <div class="wrap"><table class="pkgview">
         <thead><tr><th>Name</th><th>What it is</th><th>What you do with it</th><th>In the lab</th></tr></thead>
         <tbody>
-          <tr><td><code>DBMS_SCHEDULER</code></td><td>A <b>PL/SQL package</b>: the scheduler's controls</td><td><i>Change</i> jobs: create, enable, disable, set the repeat interval</td><td><code>dbms_scheduler.set_attribute('{apex_schema}.ORACLE_APEX_AUTOMATIONS', 'repeat_interval', 'FREQ=MINUTELY;INTERVAL=3;BYSECOND=5')</code></td></tr>
+          <tr><td><code>DBMS_SCHEDULER</code></td><td>A <b>PL/SQL package</b>: the scheduler's controls</td><td><i>Change</i> jobs: create, enable, disable, set the repeat interval</td><td><code>dbms_scheduler.set_attribute('APEX_{version}.ORACLE_APEX_AUTOMATIONS', 'repeat_interval', 'FREQ=MINUTELY;INTERVAL=3;BYSECOND=5')</code></td></tr>
           <tr><td><code>DBA_SCHEDULER_JOBS</code></td><td>A <b>read-only view</b> in the data dictionary</td><td><i>See</i> the jobs the scheduler holds: owner, repeat interval, next run time, state</td><td><code>select job_name, repeat_interval, next_run_date from dba_scheduler_jobs where job_name = 'ORACLE_APEX_AUTOMATIONS'</code></td></tr>
         </tbody></table></div>
       <p class="small" style="margin-bottom:0"><b>Analogy:</b> DBMS_SCHEDULER is the TV remote and DBA_SCHEDULER_JOBS is the TV guide on screen. In section 5 the interval was changed with the remote (SET_ATTRIBUTE) and the change showed in the guide (REPEAT_INTERVAL, NEXT_RUN_DATE). The view comes in three sizes: <code>USER_SCHEDULER_JOBS</code> (your own jobs), <code>ALL_SCHEDULER_JOBS</code> (jobs you may see) and <code>DBA_SCHEDULER_JOBS</code> (every job, needs DBA rights).</p>
@@ -945,7 +966,7 @@ order  by jt.cart_id, jt.product_id;</pre>
     repeat_interval =&gt; 'FREQ=MINUTELY;INTERVAL=2',
     enabled         =&gt; true);
 end;</pre></div>
-    <div class="card apex"><h3>APEX's job, caught live</h3><pre>owner       : {apex_schema}
+    <div class="card apex"><h3>APEX's job, caught live</h3><pre>owner       : APEX_{version}
 job_name    : APEX$AUTOMATION_{automation_id}
 job_creator : SYS
 job_type    : STORED_PROCEDURE
@@ -966,12 +987,12 @@ arguments   : {automation_id}, Y, Y, {app_id},
   <p class="lead">What to tell a DBA who has never used APEX, and seven read-only queries they can run to see it for themselves. Nothing here needs APEX knowledge or changes anything.</p>
   <div class="card">
     <h3 style="margin:0 0 6px;font-size:1.02rem">In one paragraph, in DBA terms</h3>
-    <p style="margin:0">APEX is installed as a schema, <code>{apex_schema}</code>, that owns about 18 ordinary <code>DBMS_SCHEDULER</code> jobs named <code>ORACLE_APEX_*</code>. Automations use one of them, <code>ORACLE_APEX_AUTOMATIONS</code>: a permanent <code>STORED_PROCEDURE</code> job with no program and no arguments, on the calendar <code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code>. Each run reads APEX's automation tables and, for each automation that's due, creates a transient auto-drop job <code>APEX$AUTOMATION_{automation_id}</code>. That job runs the automation's code in the app's schema, then drops itself. The automations' own schedules are rows in APEX tables, not scheduler objects.</p>
+    <p style="margin:0">APEX is installed as a schema, <code>APEX_{version}</code>, that owns about 18 ordinary <code>DBMS_SCHEDULER</code> jobs named <code>ORACLE_APEX_*</code>. Automations use one of them, <code>ORACLE_APEX_AUTOMATIONS</code>: a permanent <code>STORED_PROCEDURE</code> job with no program and no arguments, on the calendar <code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code>. Each run reads APEX's automation tables and, for each automation that's due, creates a transient auto-drop job <code>APEX$AUTOMATION_{automation_id}</code>. That job runs the automation's code in the app's schema, then drops itself. The automations' own schedules are rows in APEX tables, not scheduler objects.</p>
   </div>
   <div class="analogy" style="margin-top:12px"><b>Analogy for a DBA:</b> a cron entry that runs a dispatcher script every 2 minutes. The script reads a task table and starts a one-shot background job for each task that's due. If a task didn't run, check the cron entry (query 2 and 3), the task table (query 5) and the task log (query 6).</div>
   <div class="brief-grid"><div class="card brief-q">
   <h3>1. Where is APEX, and which jobs does it own?</h3>
-  <p class="small">Finds the APEX schema without knowing its version. Use the owner it returns as {apex_schema} in the other queries.</p>
+  <p class="small">Finds the APEX schema without knowing its version. Use the owner it returns as APEX_{version} in the other queries.</p>
   <pre id="bq1">select owner, count(*) jobs, sum(case when enabled = &#x27;TRUE&#x27; then 1 else 0 end) enabled_jobs
 from   dba_scheduler_jobs
 where  job_name like &#x27;ORACLE\_APEX\_%&#x27; escape &#x27;\&#x27;
@@ -979,7 +1000,7 @@ group  by owner;</pre>
   <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq1">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq1"></span></div>
   <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">One owner, 18 jobs, 12 enabled.</p><pre class="ev-pre">OWNER                JOBS ENABLED_JOBS
 -------------- ---------- ------------
-{apex_schema}          18           12
+APEX_{version}          18           12
 
 1 row selected.</pre></details>
 </div>
@@ -1038,7 +1059,7 @@ APEX$AUTOMATION_{automation_id}    2026-12-31 17:15:05 -08:00   SUCCEEDED       
   <p class="small">APEX&#x27;s own view, across every workspace. This is where each automation&#x27;s schedule lives; it isn&#x27;t a scheduler object.</p>
   <pre id="bq5">select workspace, application_id app, name, trigger_type_code type, polling_interval,
        polling_status_code status, to_char(polling_next_run_timestamp,&#x27;YYYY-MM-DD HH24:MI&#x27;) next_due
-from   {apex_schema}.apex_appl_automations
+from   APEX_{version}.apex_appl_automations
 order  by workspace, application_id, name;</pre>
   <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq5">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq5"></span></div>
   <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">After cleanup only one On Demand automation was left, so it has no schedule or next due time.</p><pre class="ev-pre">WORKSPACE         APP NAME                   TYPE    POLLING_INTERVAL           STATUS    NEXT_DUE
@@ -1052,7 +1073,7 @@ order  by workspace, application_id, name;</pre>
   <p class="small">APEX&#x27;s own log. IS_JOB = Yes means the scheduler ran it, not a person.</p>
   <pre id="bq6">select workspace_name, application_id app, automation_name, is_job, status_code,
        to_char(start_timestamp,&#x27;YYYY-MM-DD HH24:MI:SS&#x27;) started
-from   {apex_schema}.apex_automation_log
+from   APEX_{version}.apex_automation_log
 order  by start_timestamp desc fetch first 5 rows only;</pre>
   <div class="row" style="margin:6px 0 0"><button class="btn ghost" data-copy="bq6">Copy query</button><span class="small" aria-live="polite" data-copymsg="bq6"></span></div>
   <details><summary>What it returned in the lab <span class="tag tested">tested</span></summary><p class="small">Five scheduler runs, all SUCCESS. The automation had been deleted, so its name shows empty while the log rows remain.</p><pre class="ev-pre">WORKSPACE_        APP AUTOMATION_NAME        IS_ STATUS_CODE         STARTED
@@ -1079,7 +1100,7 @@ job_queue_processes    4
 </div>
   <div class="card" style="margin-top:12px">
     <h3 style="margin:0 0 6px;font-size:1.02rem">Questions a DBA may ask</h3>
-    <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>How sure</th></tr></thead><tbody><tr><td>Is it a normal scheduler job?</td><td>Yes. DBMS_SCHEDULER, type STORED_PROCEDURE, owned by {apex_schema}, created by SYS, in DEFAULT_JOB_CLASS.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is there one job per automation?</td><td>One permanent job for all of them, plus a transient APEX$AUTOMATION_{automation_id} for each due run, which drops itself.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Where does an automation&#x27;s schedule live?</td><td>In APEX&#x27;s own tables (APEX_APPL_AUTOMATIONS), not in the scheduler. Enabling an automation creates no job.</td><td><span class="tag tested">tested</span></td></tr><tr><td>What does it cost?</td><td>657 checks used 5 seconds in total: a few milliseconds each.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Can the 2 minutes be changed?</td><td>Yes, with DBMS_SCHEDULER.SET_ATTRIBUTE. Runs followed the check at 3 and 1 minute (section 5).</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is that supported, and does an upgrade reset it?</td><td>Not known. Treat it as an APEX-owned setting and check it again after upgrades.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>What happens if it&#x27;s disabled?</td><td>Every scheduled automation stops, because it is the only automations job.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>Does the app&#x27;s schema need a grant?</td><td>CREATE JOB. Without it APEX refuses to activate a scheduled automation (ORA-01031), even though the job that runs is owned by {apex_schema}.</td><td><span class="tag tested">tested</span></td></tr><tr><td>The scheduler says SUCCEEDED. Did the automation work?</td><td>Not necessarily. In a test, an automation whose code raised an error was logged as SUCCEEDED by the scheduler; only APEX_AUTOMATION_LOG said FAILURE, with the error in APEX_AUTOMATION_MSG_LOG. Monitor APEX&#39;s log, not just the scheduler.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Does ORDS need to be up?</td><td>Not for runs. ORDS only serves the APEX screens; runs start inside the database.</td><td><span class="tag inferred">inferred</span></td></tr></tbody></table></div>
+    <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>How sure</th></tr></thead><tbody><tr><td>Is it a normal scheduler job?</td><td>Yes. DBMS_SCHEDULER, type STORED_PROCEDURE, owned by APEX_{version}, created by SYS, in DEFAULT_JOB_CLASS.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is there one job per automation?</td><td>One permanent job for all of them, plus a transient APEX$AUTOMATION_{automation_id} for each due run, which drops itself.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Where does an automation&#x27;s schedule live?</td><td>In APEX&#x27;s own tables (APEX_APPL_AUTOMATIONS), not in the scheduler. Enabling an automation creates no job.</td><td><span class="tag tested">tested</span></td></tr><tr><td>What does it cost?</td><td>657 checks used 5 seconds in total: a few milliseconds each.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Can the 2 minutes be changed?</td><td>Yes, with DBMS_SCHEDULER.SET_ATTRIBUTE. Runs followed the check at 3 and 1 minute (section 5).</td><td><span class="tag tested">tested</span></td></tr><tr><td>Is that supported, and does an upgrade reset it?</td><td>Not known. Treat it as an APEX-owned setting and check it again after upgrades.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>What happens if it&#x27;s disabled?</td><td>Every scheduled automation stops, because it is the only automations job.</td><td><span class="tag inferred">inferred</span></td></tr><tr><td>Does the app&#x27;s schema need a grant?</td><td>CREATE JOB. Without it APEX refuses to activate a scheduled automation (ORA-01031), even though the job that runs is owned by APEX_{version}.</td><td><span class="tag tested">tested</span></td></tr><tr><td>The scheduler says SUCCEEDED. Did the automation work?</td><td>Not necessarily. In a test, an automation whose code raised an error was logged as SUCCEEDED by the scheduler; only APEX_AUTOMATION_LOG said FAILURE, with the error in APEX_AUTOMATION_MSG_LOG. Monitor APEX&#39;s log, not just the scheduler.</td><td><span class="tag tested">tested</span></td></tr><tr><td>Does ORDS need to be up?</td><td>Not for runs. ORDS only serves the APEX screens; runs start inside the database.</td><td><span class="tag inferred">inferred</span></td></tr></tbody></table></div>
   </div>
 </section>
 
@@ -1124,9 +1145,9 @@ end;
   <p class="lead">The lab's screenshots, redrawn inside this page so it stays a single offline file. The SQL screens show each query and the real output it returned, as text. The App Builder screens are simplified copies built from the real values. In both, the lab's own names are replaced with the placeholders from the names key. Pick a screen.</p>
   <div class="evgrid">
     <div class="evnav" role="group" aria-label="Lab screens"><p class="ev-g">Database (as DBA)</p><button class="ev-btn" data-evbtn="ev-jobs" aria-pressed="false">The jobs the APEX installer created</button><button class="ev-btn" data-evbtn="ev-allcols" aria-pressed="false">Every column of ORACLE_APEX_AUTOMATIONS</button><button class="ev-btn" data-evbtn="ev-catch" aria-pressed="false">The one-off job, caught live</button><button class="ev-btn" data-evbtn="ev-log" aria-pressed="false">Scheduler log: the check, then the one-off job</button><p class="ev-g">Developer (no DBA)</p><button class="ev-btn" data-evbtn="ev-dev" aria-pressed="false">What a developer can&#x27;t see</button><p class="ev-g">App Builder (developer)</p><button class="ev-btn" data-evbtn="ev-sqlw" aria-pressed="false">SQL Workshop refuses the DBA view</button><button class="ev-btn" data-evbtn="ev-list" aria-pressed="false">The Automations list</button><button class="ev-btn" data-evbtn="ev-settings" aria-pressed="false">An automation waiting for the check</button><button class="ev-btn" data-evbtn="ev-exec" aria-pressed="false">Execution Log: 2, 3, then 1 minute</button><p class="ev-g">Changing the check</p><button class="ev-btn" data-evbtn="ev-i3" aria-pressed="false">Check set to every 3 minutes</button><button class="ev-btn" data-evbtn="ev-i1" aria-pressed="false">Check set to every 1 minute</button><button class="ev-btn" data-evbtn="ev-clean" aria-pressed="false">Restored and cleaned up</button></div>
-    <div class="evbody" aria-live="polite"><article class="ev" id="ev-jobs" hidden><h3>The jobs the APEX installer created <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Every scheduler job owned by {apex_schema}: 18 of them, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS is the one for automations. Used in <a href="#fan">2. One job, many automations</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
+    <div class="evbody" aria-live="polite"><article class="ev" id="ev-jobs" hidden><h3>The jobs the APEX installer created <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Every scheduler job owned by APEX_{version}: 18 of them, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS is the one for automations. Used in <a href="#fan">2. One job, many automations</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; select job_name, job_action, repeat_interval, enabled, state
-  from   dba_scheduler_jobs where owner = &#x27;{apex_schema}&#x27; order by job_name;
+  from   dba_scheduler_jobs where owner = &#x27;APEX_{version}&#x27; order by job_name;
 
 JOB_NAME                       JOB_ACTION                                     REPEAT_INTERVAL                              ENABLED STATE
 ------------------------------ ---------------------------------------------- -------------------------------------------- ------- ---------
@@ -1156,10 +1177,10 @@ ORACLE_APEX_WS_NOTIFICATIONS   WWV_FLOW_IR.DO_NOTIFY                          FR
 18 rows selected.</pre></article><article class="ev" id="ev-allcols" hidden><h3>Every column of ORACLE_APEX_AUTOMATIONS <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The full row a DBA sees. Note NUMBER_OF_ARGUMENTS = 0 (it belongs to no app), AUTO_DROP = FALSE (permanent) and LAST_RUN_DURATION of about 0.014 s. Used in <a href="#fan">2. One job, many automations</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; select json_serialize(json_object(* returning clob) returning clob pretty)
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 -- DBA_SCHEDULER_JOBS: all 68 columns for ORACLE_APEX_AUTOMATIONS (the JSON result shown one column per line)
 
-OWNER                        {apex_schema}
+OWNER                        APEX_{version}
 JOB_NAME                     ORACLE_APEX_AUTOMATIONS
 JOB_SUBNAME
 JOB_STYLE                    REGULAR
@@ -1253,7 +1274,7 @@ SQL&gt; declare
   end;
   /
 seen at     : 00:15:05.184
-owner       : {apex_schema}
+owner       : APEX_{version}
 job_name    : APEX$AUTOMATION_{automation_id}
 job_creator : SYS
 job_type    : STORED_PROCEDURE
@@ -1270,28 +1291,28 @@ argument 6  : (null)
 PL/SQL procedure successfully completed.</pre></article><article class="ev" id="ev-log" hidden><h3>Scheduler log: the check, then the one-off job <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Every 2 minutes: ORACLE_APEX_AUTOMATIONS at :05.1, then APEX$AUTOMATION_{automation_id} about 0.1 s later. {your_job} runs on its own schedule at :14. Used in <a href="#run">3. Watch one run</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; select to_char(log_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF3&#x27;) logged_utc, owner, job_name, operation, status
   from   dba_scheduler_job_log
-  where  owner in (&#x27;{apex_schema}&#x27;,&#x27;{your_schema}&#x27;)
+  where  owner in (&#x27;APEX_{version}&#x27;,&#x27;{your_schema}&#x27;)
   and    job_name in (&#x27;ORACLE_APEX_AUTOMATIONS&#x27;,&#x27;{your_job}&#x27;) or job_name like &#x27;APEX$AUTOMATION%&#x27;
   order  by log_date desc fetch first 12 rows only;
 
 LOGGED_UTC   OWNER        JOB_NAME                           OPERATION                      STATUS
 ------------ ------------ ---------------------------------- ------------------------------ ----------
 00:35:14.161 {your_schema} {your_job}                         RUN                            SUCCEEDED
-00:35:05.190 {apex_schema} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
-00:35:05.094 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
+00:35:05.190 APEX_{version} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
+00:35:05.094 APEX_{version} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 00:33:14.071 {your_schema} {your_job}                         RUN                            SUCCEEDED
-00:33:05.231 {apex_schema} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
-00:33:05.133 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
+00:33:05.231 APEX_{version} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
+00:33:05.133 APEX_{version} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 00:31:14.210 {your_schema} {your_job}                         RUN                            SUCCEEDED
-00:31:05.125 {apex_schema} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
-00:31:05.034 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
+00:31:05.125 APEX_{version} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
+00:31:05.034 APEX_{version} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 00:29:14.073 {your_schema} {your_job}                         RUN                            SUCCEEDED
-00:29:05.184 {apex_schema} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
-00:29:05.059 {apex_schema} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
+00:29:05.184 APEX_{version} APEX$AUTOMATION_{automation_id}    RUN                            SUCCEEDED
+00:29:05.059 APEX_{version} ORACLE_APEX_AUTOMATIONS            RUN                            SUCCEEDED
 
 12 rows selected.</pre></article><article class="ev" id="ev-dev" hidden><h3>What a developer can&#x27;t see <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Connected as {your_schema}: ALL_SCHEDULER_JOBS shows 0 APEX jobs, DBA_SCHEDULER_JOBS gives ORA-00942, and only your own jobs are listed. Used in <a href="#roles">7. Developer vs DBA</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {your_schema} (developer, no DBA role)
 == APEX jobs visible in ALL_SCHEDULER_JOBS (expect 0)
-SQL&gt; select count(*) apex_jobs_visible from all_scheduler_jobs where owner = &#x27;{apex_schema}&#x27;;
+SQL&gt; select count(*) apex_jobs_visible from all_scheduler_jobs where owner = &#x27;APEX_{version}&#x27;;
 
 APEX_JOBS_VISIBLE
 -----------------
@@ -1320,7 +1341,7 @@ from   dba_scheduler_jobs
 where  job_name = 'ORACLE_APEX_AUTOMATIONS'</pre><div class="scr-tabs"><b>Results</b><span>Explain</span><span>Describe</span><span>Saved SQL</span><span>History</span></div><p class="scr-err">✗ Error at line 2/8: ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist</p></div></div></article><article class="ev" id="ev-list" hidden><h3>The Automations list <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">A developer&#x27;s view of every automation in the app: type, schedule status, last run and next run. No scheduler job is shown anywhere. Used in <a href="#roles">7. Developer vs DBA</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Name</th><th>Type</th><th>Execute Actions When</th><th>Schedule Status</th><th>Last Run</th><th>Next Run</th></tr></thead><tbody><tr><td class="scr-link">{your_automation}</td><td>Scheduled</td><td>Always</td><td>Active</td><td>01/01/2027 12:35:05 AM</td><td>01/01/2027 12:37:00 AM</td></tr><tr><td class="scr-link">{another_automation}</td><td>On Demand</td><td>Always</td><td>Disabled</td><td>11/18/2026 04:25:31 PM</td><td></td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-settings" hidden><h3>An automation waiting for the check <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">Captured during the 3-minute test, just before a check. The automation was due 115 seconds earlier but hadn&#x27;t run: it waits for ORACLE_APEX_AUTOMATIONS. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / {your_automation}</div><div class="scr-body"><h4 class="scr-h">Automation: {your_automation}</h4><dl class="scr-form"><dt>Name</dt><dd><span class="scr-input">{your_automation}</span></dd><dt>Static ID</dt><dd><span class="scr-input">{automation_static_id}</span></dd><dt>Last Execution</dt><dd><b>3 minutes ago</b></dd><dt>Currently Executing</dt><dd><b>No</b></dd><dt>Next Execution Due</dt><dd><b class="scr-hot">115 seconds ago</b></dd><dt>Type</dt><dd><span class="scr-seg">On Demand</span><span class="scr-seg on">Scheduled</span></dd><dt>Schedule Expression</dt><dd><span class="scr-input">FREQ=MINUTELY;INTERVAL=1</span></dd><dt>Schedule Status</dt><dd><span class="scr-seg on">Active</span><span class="scr-seg">Disabled</span></dd><dt>Actions Initiated On</dt><dd><span class="scr-seg">Query</span><span class="scr-seg">Function Body Returning Boolean</span><span class="scr-seg on">Always</span></dd></dl><div class="wrap"><table class="scr-table"><thead><tr><th>Action</th><th>Execution Sequence</th><th>Action Type</th><th>Location</th></tr></thead><tbody><tr><td>Insert run log row</td><td>10</td><td>Execute Code</td><td>Local Database</td></tr></tbody></table></div></div></div></article><article class="ev" id="ev-exec" hidden><h3>Execution Log: 2, 3, then 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The same every-minute automation, run under three settings of the check. The gaps between runs follow the check, not the automation&#x27;s own schedule. Used in <a href="#change">5. Change the check</a>. Source: App Builder screen, lab names replaced with {placeholders}.</p><div class="screen"><div class="scr-top"><b>APEX</b><span>App Builder</span><span class="scr-user">{developer} · {workspace}</span></div><div class="scr-crumb">Application {app_id} / Shared Components / Automations / Execution Log</div><div class="scr-body"><div class="wrap"><table class="scr-table"><thead><tr><th>Start Timestamp</th><th>Automation</th><th>Status</th><th>Successful Rows</th><th>Error Rows</th><th class="scr-note">Check was every…</th></tr></thead><tbody><tr class="rh1"><td>01/01/2027 01:19:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:18:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:17:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh1"><td>01/01/2027 01:16:06 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">1 min</td></tr><tr class="rh3"><td>01/01/2027 01:15:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:12:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:09:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh3"><td>01/01/2027 01:06:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">3 min</td></tr><tr class="rh2"><td>01/01/2027 01:03:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 01:01:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr><tr class="rh2"><td>01/01/2027 00:59:05 AM</td><td>{your_automation}</td><td>Success</td><td>0</td><td>0</td><td class="scr-note">2 min</td></tr></tbody></table></div><p class="small" style="margin:8px 0 0">The last column isn't in APEX; it's added here to show which setting each run happened under. Read from the bottom up: every 2 minutes, then 3, then 1.</p></div></div></article><article class="ev" id="ev-i3" hidden><h3>Check set to every 3 minutes <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The command, the new next check (01:06:05), then the every-minute automation running at 01:06, 01:09 and 01:12. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; begin
     dbms_scheduler.set_attribute(
-      name      =&gt; &#x27;{apex_schema}.ORACLE_APEX_AUTOMATIONS&#x27;,
+      name      =&gt; &#x27;APEX_{version}.ORACLE_APEX_AUTOMATIONS&#x27;,
       attribute =&gt; &#x27;repeat_interval&#x27;,
       value     =&gt; &#x27;FREQ=MINUTELY;INTERVAL=3;BYSECOND=5&#x27;);
   end;
@@ -1333,7 +1354,7 @@ SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
          to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
          to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
@@ -1345,7 +1366,7 @@ SQL&gt; -- connected as {dba_user} (DBA)
 == scheduler run history (newest first)
 SQL&gt; select to_char(actual_start_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF2&#x27;) started, job_name, status
   from   dba_scheduler_job_run_details
-  where  owner = &#x27;{apex_schema}&#x27;
+  where  owner = &#x27;APEX_{version}&#x27;
   and    (job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27; or job_name like &#x27;APEX$AUTOMATION%&#x27;)
   and    actual_start_date &gt; systimestamp - interval &#x27;10&#x27; minute
   order  by actual_start_date desc;
@@ -1379,7 +1400,7 @@ SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
          to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
          to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
@@ -1388,7 +1409,7 @@ ORACLE_APEX_AUTOMATIONS  FREQ=MINUTELY;INTERVAL=3;BYSECOND=5      TRUE  SCHEDULE
 1 row selected.</pre></article><article class="ev" id="ev-i1" hidden><h3>Check set to every 1 minute <span class="tag tested">redrawn from a lab screenshot</span></h3><p class="small">The next check moved to 01:16:05, and the automation then ran every minute. Used in <a href="#change">5. Change the check</a>. Source: SQL*Plus output, lab names replaced with {placeholders}.</p><pre class="ev-pre">SQL&gt; -- connected as {dba_user} (DBA)
 SQL&gt; begin
     dbms_scheduler.set_attribute(
-      name      =&gt; &#x27;{apex_schema}.ORACLE_APEX_AUTOMATIONS&#x27;,
+      name      =&gt; &#x27;APEX_{version}.ORACLE_APEX_AUTOMATIONS&#x27;,
       attribute =&gt; &#x27;repeat_interval&#x27;,
       value     =&gt; &#x27;FREQ=MINUTELY;INTERVAL=1;BYSECOND=5&#x27;);
   end;
@@ -1401,7 +1422,7 @@ SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
          to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
          to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
@@ -1413,7 +1434,7 @@ SQL&gt; -- connected as {dba_user} (DBA)
 == scheduler run history (newest first)
 SQL&gt; select to_char(actual_start_date at time zone &#x27;UTC&#x27;,&#x27;HH24:MI:SS.FF2&#x27;) started, job_name, status
   from   dba_scheduler_job_run_details
-  where  owner = &#x27;{apex_schema}&#x27;
+  where  owner = &#x27;APEX_{version}&#x27;
   and    (job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27; or job_name like &#x27;APEX$AUTOMATION%&#x27;)
   and    actual_start_date &gt; systimestamp - interval &#x27;6&#x27; minute
   order  by actual_start_date desc;
@@ -1449,7 +1470,7 @@ SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
          to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
          to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
@@ -1508,7 +1529,7 @@ SQL&gt; select job_name, repeat_interval, enabled, state, run_count,
          to_char(next_run_date,&#x27;HH24:MI:SS&#x27;) next_run,
          to_char(systimestamp,&#x27;HH24:MI:SS&#x27;) db_now
   from   dba_scheduler_jobs
-  where  owner = &#x27;{apex_schema}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
+  where  owner = &#x27;APEX_{version}&#x27; and job_name = &#x27;ORACLE_APEX_AUTOMATIONS&#x27;;
 
 JOB_NAME                 REPEAT_INTERVAL                          ENABL STATE            RUN_COUNT LAST_START   NEXT_RUN     DB_NOW
 ------------------------ ---------------------------------------- ----- --------------- ---------- ------------ ------------ ------------
@@ -1537,16 +1558,16 @@ const NODES = [
    what:'Where you create the automation and set its schedule, for example FREQ=MINUTELY;INTERVAL=2.', own:'You', see:'You', ev:'tested'},
   {id:'ords', x:282, y:62, w:206, lives:'The web server: Tomcat with ORDS (outside the database)', t:'ORDS in Tomcat', s:'web gateway', o:'ords',
    what:'Serves the APEX screens over HTTP. It is on the setup path only. When a scheduled automation runs, ORDS is not involved.', own:'ORDS_PUBLIC_USER (its pool login)', see:'Anyone who can reach the web server', ev:'inferred', evNote:'Nothing in the run path uses ORDS. Stopping ORDS during a run was not tried.'},
-  {id:'engine', x:244, y:222, w:256, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'APEX engine', s:'{apex_schema}', o:'apx',
-   what:'Saves your automation and works out its next run time. Enabling a scheduled automation creates no scheduler job: it only stores the interval and the next run.', own:'{apex_schema}', see:'Developers, through App Builder', ev:'tested'},
-  {id:'table', x:512, y:222, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'Automation settings', s:'interval, next run', o:'apx',
-   what:'APEX keeps each automation\'s interval, status, last run and next run in its own tables. Developers read them through the view APEX_APPL_AUTOMATIONS.', own:'{apex_schema}', see:'Developers (APEX_APPL_AUTOMATIONS) and DBAs', ev:'tested'},
+  {id:'engine', x:244, y:222, w:256, lives:'Inside the database, in APEX\'s own schema APEX_{version}', t:'APEX engine', s:'APEX_{version}', o:'apx',
+   what:'Saves your automation and works out its next run time. Enabling a scheduled automation creates no scheduler job: it only stores the interval and the next run.', own:'APEX_{version}', see:'Developers, through App Builder', ev:'tested'},
+  {id:'table', x:512, y:222, w:262, lives:'Inside the database, in APEX\'s own schema APEX_{version}', t:'Automation settings', s:'interval, next run', o:'apx',
+   what:'APEX keeps each automation\'s interval, status, last run and next run in its own tables. Developers read them through the view APEX_APPL_AUTOMATIONS.', own:'APEX_{version}', see:'Developers (APEX_APPL_AUTOMATIONS) and DBAs', ev:'tested'},
   {id:'sched', x:30, y:392, w:180, lives:'Inside the database, owned by SYS', t:'DB scheduler', s:'DBMS_SCHEDULER', o:'sch',
    what:'The database\'s own job runner: the package DBMS_SCHEDULER, a coordinator process (CJQ0) and job slaves (J000, J001…). It runs every owner\'s jobs, not just APEX\'s: in the lab 23 to 26 SYS housekeeping jobs, 18 APEX jobs, 1 ORDS job and your own. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database. Open "Whose jobs it runs" below the map for examples.', own:'SYS', see:'DBAs', ev:'tested'},
-  {id:'disp', x:244, y:392, w:256, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
-   what:'The one permanent job for all automations, created by the APEX installer. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS, which reads which automations are due. In the lab each check took about 0.014 s, with 0 failures in over 2,000 runs.', own:'{apex_schema} (created by SYS)', see:'DBAs only. ALL_SCHEDULER_JOBS shows a developer 0 APEX jobs.', ev:'tested'},
-  {id:'oneoff', x:512, y:392, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'APEX$AUTOMATION_{automation_id}', s:'one-off, auto-drop', o:'apx',
-   what:'Created fresh for each due run, named after the automation\'s ID. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION(id, \'Y\', \'Y\', app, workspace, null), runs once and deletes itself (auto_drop = TRUE).', own:'{apex_schema} (created by SYS)', see:'DBAs only, and only for well under a second', ev:'tested'},
+  {id:'disp', x:244, y:392, w:256, lives:'Inside the database, in APEX\'s own schema APEX_{version}', t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
+   what:'The one permanent job for all automations, created by the APEX installer. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS, which reads which automations are due. In the lab each check took about 0.014 s, with 0 failures in over 2,000 runs.', own:'APEX_{version} (created by SYS)', see:'DBAs only. ALL_SCHEDULER_JOBS shows a developer 0 APEX jobs.', ev:'tested'},
+  {id:'oneoff', x:512, y:392, w:262, lives:'Inside the database, in APEX\'s own schema APEX_{version}', t:'APEX$AUTOMATION_{automation_id}', s:'one-off, auto-drop', o:'apx',
+   what:'Created fresh for each due run, named after the automation\'s ID. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION(id, \'Y\', \'Y\', app, workspace, null), runs once and deletes itself (auto_drop = TRUE).', own:'APEX_{version} (created by SYS)', see:'DBAs only, and only for well under a second', ev:'tested'},
   {id:'code', x:802, y:392, w:170, lives:'Inside the database, in your app\'s schema {your_schema}', t:'Your automation code', s:'schema {your_schema}', o:'you',
    what:'APEX sets up your app ({app_id}) and switches to your app\'s schema before running your actions. In the lab the code saw current schema {your_schema}, app {app_id}, APEX user "nobody". The session user showed SYS. APEX then writes the run to APEX_AUTOMATION_LOG.', own:'Your schema (the app\'s parsing schema)', see:'Developers, through APEX_AUTOMATION_LOG and your own tables', ev:'tested'}
 ];
@@ -1563,13 +1584,13 @@ function drawMap(lit){
   h += `<text class="note" x="524" y="78">ORDS only serves the APEX screens.</text><text class="note" x="524" y="96">It is not on the running path.</text>`;
   h += `<rect class="zone-db" x="8" y="148" width="984" height="330" rx="14"/><text class="lane" x="22" y="168">Inside the Oracle database · one PDB</text>`;
   h += `<rect class="zone" x="20" y="180" width="200" height="288" rx="10"/><text class="lane" x="30" y="198">Scheduler · SYS</text>`;
-  h += `<rect class="zone" x="232" y="180" width="550" height="288" rx="10"/><text class="lane" x="512" y="198">{apex_schema} · APEX's own schema</text>`;
+  h += `<rect class="zone" x="232" y="180" width="550" height="288" rx="10"/><text class="lane" x="512" y="198">APEX_{version} · APEX's own schema</text>`;
   h += `<rect class="zone" x="792" y="180" width="188" height="288" rx="10"/><text class="lane" x="802" y="198">Your app schema</text>`;
   h += `<g class="zmore" id="schedZoneMore" tabindex="0" role="button" aria-label="Open: whose jobs the scheduler runs"><rect class="zmore-hit" x="24" y="208" width="192" height="172" rx="8"/>`
      + `<text class="note" x="32" y="228">One runner. Whose jobs it runs:</text>`
      + `<text class="zl" x="32" y="250">· 23–26 owned by SYS</text>`
      + `<text class="zl zsub" x="44" y="264">(Oracle housekeeping)</text>`
-     + `<text class="zl" x="32" y="284">· 18 owned by {apex_schema}</text>`
+     + `<text class="zl" x="32" y="284">· 18 owned by APEX_{version}</text>`
      + `<text class="zl" x="32" y="302">· 1 owned by ORDS_METADATA</text>`
      + `<text class="zl" x="32" y="320">· yours: {your_schema}</text>`
      + `<text class="note" x="32" y="342">It runs them, doesn't own them.</text>`
@@ -1622,8 +1643,8 @@ const DBN = [
    what:'The everyday DBA account. The lab\'s DBA queries ran as SYSTEM.', where:'FREEPDB1 (a common user: it exists in every container)', jobs:'0', login:'DBAs', see:{all:1, pdba:1, cdba:1}},
   {id:'more', x:246, y:362, w:212, h:68, o:'ora', t:'32 more', s:'XDB, DBSNMP, …', j:'0 jobs',
    what:'Other accounts Oracle installs for its own features, most of them locked. None of them owned a job in the lab.', where:'FREEPDB1', jobs:'0', login:'Mostly locked', see:{all:1, pdba:1, cdba:1}},
-  {id:'apex', grp:'apex', x:488, y:198, w:212, h:72, o:'apx', t:'{apex_schema}', s:'APEX engine · 3,873 objects', j:'18 jobs',
-   what:'APEX itself: its packages, the tables that hold every app, automation setting and log, and its 18 jobs, including ORACLE_APEX_AUTOMATIONS and the one-off APEX$AUTOMATION_{id} jobs it creates. The account is locked: nobody logs in as it.', where:'FREEPDB1 (APEX_240100 in the lab)', jobs:'18, 12 enabled', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1, dev:'part'}, devNote:'A developer sees their own workspace\'s automations and runs through the views APEX_APPL_AUTOMATIONS and APEX_AUTOMATION_LOG, or in App Builder. They do not see APEX\'s jobs.'},
+  {id:'apex', grp:'apex', x:488, y:198, w:212, h:72, o:'apx', t:'APEX_{version}', s:'APEX engine · 3,873 objects', j:'18 jobs',
+   what:'APEX itself: its packages, the tables that hold every app, automation setting and log, and its 18 jobs, including ORACLE_APEX_AUTOMATIONS and the one-off APEX$AUTOMATION_{id} jobs it creates. The account is locked: nobody logs in as it.', where:'FREEPDB1 (APEX_240100 in the lab, on APEX 24.1; APEX_240200 on 24.2)', jobs:'18, 12 enabled', login:'Nobody (locked)', see:{all:1, pdba:1, cdba:1, dev:'part'}, devNote:'A developer sees their own workspace\'s automations and runs through the views APEX_APPL_AUTOMATIONS and APEX_AUTOMATION_LOG, or in App Builder. They do not see APEX\'s jobs.'},
   {id:'apu', grp:'apex', x:488, y:282, w:212, h:68, o:'apx', t:'APEX_PUBLIC_USER', s:'login ORDS uses for APEX', j:'0 objects',
    what:'The account ORDS logs in as to serve APEX pages. It owns nothing; it is just a door.', where:'FREEPDB1', jobs:'0', login:'ORDS, through its connection pool', see:{all:1, pdba:1, cdba:1}},
   {id:'ff', grp:'apex', x:488, y:362, w:212, h:68, o:'apx', t:'FLOWS_FILES', s:'uploaded files', j:'0 jobs',
@@ -1673,7 +1694,7 @@ function drawDb(){
   if (I.apex && !I.ords) h += `<text class="note dbwarn" x="730" y="290">APEX is here but no browser</text><text class="note dbwarn" x="730" y="306">can reach it.</text>`;
   h += `<rect class="zone dbg" x="720" y="366" width="244" height="238" rx="8"/><text class="lane" x="730" y="382">Yours · 8 schemas in the lab</text>`;
   h += `<text class="note" x="246" y="456">Job list: table SCHEDULER$_JOB,</text><text class="note" x="246" y="472">package DBMS_SCHEDULER and the</text><text class="note" x="246" y="488">*_SCHEDULER_JOBS views: all SYS's.</text>`;
-  if (I.apex) h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in {apex_schema}.</text>`;
+  if (I.apex) h += `<text class="note" x="488" y="540">The automation settings and</text><text class="note" x="488" y="556">logs are tables in APEX_{version}.</text>`;
   DBN.filter(dbShown).forEach(n => {
     const v = dbVis(n), j = n.j ? `<text class="s dbj" x="${n.x + 12}" y="${n.y + 60}">⚙ ${esc(n.j)}</text>` : '';
     h += `<g class="node o-${n.o} dbv-${v}${n.id === dbPick ? ' picked' : ''}${dbWave && WAVE[dbWave].includes(n.id) ? ' lit' : ''}" data-db="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}${v === 'none' ? ' (hidden from this viewer)' : ''}">
@@ -1705,7 +1726,7 @@ drawDb();
 /* ---------- 1c. life of a new schema ---------- */
 const NS = [
   {t: 'Before: the schema doesn\'t exist', exists: false, priv: '', jobs: 0, dev: '-', dba: 'JOBS_DEMO: not there', call: null,
-   say: 'The PDB has its usual owners: SYS with 23 jobs, {apex_schema} with 18, ORDS_METADATA with 1, and your other schemas.',
+   say: 'The PDB has its usual owners: SYS with 23 jobs, APEX_{version} with 18, ORDS_METADATA with 1, and your other schemas.',
    sql: '-- nothing yet'},
   {t: '1. CREATE USER', exists: true, priv: 'CREATE SESSION', jobs: 0, dev: '-', dba: 'JOBS_DEMO: 0 jobs', call: null,
    say: 'A DBA creates the schema and lets it log in. It owns nothing yet: 0 jobs, no roles, one privilege. Creating a user never creates jobs.',
@@ -1764,7 +1785,7 @@ const WAYB = {
   browser: {x: 24, y: 196, w: 206, t: 'Browser', s: 'App Builder, your app', o: 'ords'},
   ords:    {x: 24, y: 286, w: 206, t: 'ORDS in Tomcat', s: 'web gateway', o: 'ords'},
   dbusers: {x: 284, y: 96, w: 196, h: 110, t: 'DBA_USERS', s: 'database users', o: 'ora'},
-  apxusr:  {x: 512, y: 72, w: 232, t: 'APEX users', s: 'ADMIN, {apex_user}', o: 'apx'},
+  apxusr:  {x: 512, y: 72, w: 232, t: 'APEX users', s: 'ADMIN, {developer}', o: 'apx'},
   ws:      {x: 512, y: 142, w: 232, t: 'Workspaces', s: 'INTERNAL, {workspace}', o: 'apx'},
   wsmap:   {x: 512, y: 212, w: 232, t: 'Workspace → schema', s: '{workspace} → {your_schema}', o: 'apx'},
   apps:    {x: 512, y: 282, w: 232, t: 'Apps and their pages', s: 'rows here · run as {your_schema}', o: 'apx'},
@@ -1777,9 +1798,9 @@ const WAYS = {
             'You work straight in the schema: create tables, write PL/SQL, create jobs (with <code>CREATE JOB</code>). APEX isn\'t involved at all, and works the same with or without it.']},
   apex: {on: ['browser', 'ords', 'dbusers', 'apxusr', 'ws', 'wsmap', 'apps', 'yours'],
     edges: [['browser', 'ords'], ['ords', 'dbusers'], ['dbusers', 'apxusr'], ['apxusr', 'ws'], ['ws', 'wsmap'], ['wsmap', 'apps'], ['apps', 'yours']],
-    steps: ['You open App Builder in a browser and sign in as the APEX user <code>{apex_user}</code> of workspace <code>{workspace}</code>.',
+    steps: ['You open App Builder in a browser and sign in as the APEX user <code>{developer}</code> of workspace <code>{workspace}</code>.',
             'ORDS connects to the database as <code>APEX_PUBLIC_USER</code>: that is the only database login on this path.',
-            'APEX checks <code>{apex_user}</code> in its own users table. That name is not in <code>DBA_USERS</code>: you could not log in to the database with it.',
+            'APEX checks <code>{developer}</code> in its own users table. That name is not in <code>DBA_USERS</code>: you could not log in to the database with it.',
             'APEX looks up which schemas the workspace may use: <code>{your_schema}</code>.',
             'What you build (apps, pages, automations) is saved as rows in APEX\'s tables, not in your schema.',
             'When a page or automation runs, its SQL runs as the parsing schema <code>{your_schema}</code>, on the same tables as the direct way.']}
@@ -1790,7 +1811,7 @@ function drawWay(){
   let h = `<rect class="zone-db" x="8" y="8" width="236" height="364" rx="14"/><text class="lane" x="20" y="28">Outside the database</text>`;
   h += `<rect class="zone-db" x="262" y="8" width="730" height="364" rx="14"/><text class="lane" x="276" y="28">Inside the database · FREEPDB1</text>`;
   h += `<rect class="zone" x="274" y="40" width="216" height="322" rx="10"/><text class="lane" x="284" y="58">SYS</text>`;
-  h += `<rect class="zone" x="500" y="40" width="256" height="322" rx="10"/><text class="lane" x="510" y="58">{apex_schema} · APEX's tables</text>`;
+  h += `<rect class="zone" x="500" y="40" width="256" height="322" rx="10"/><text class="lane" x="510" y="58">APEX_{version} · APEX's tables</text>`;
   h += `<rect class="zone" x="768" y="40" width="216" height="322" rx="10"/><text class="lane" x="778" y="58">Your schema</text>`;
   const mid = k => { const b = B[k]; return {x: b.x + b.w / 2, y: b.y + (b.h || 56) / 2, r: b.x + b.w, l: b.x, t: b.y, b: b.y + (b.h || 56)}; };
   const path = (a, c) => { const A = mid(a), C = mid(c);
@@ -1805,7 +1826,7 @@ function drawWay(){
   Object.entries(B).forEach(([k, b]) => {
     const on = m.on.includes(k), bh = b.h || 56;
     let extra = '';
-    if (k === 'dbusers') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">✓ {your_schema}</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">✓ APEX_PUBLIC_USER</text><text class="s badt-s" x="${b.x + 12}" y="${b.y + 98}">✗ {apex_user} (not here)</text>`;
+    if (k === 'dbusers') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">✓ {your_schema}</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">✓ APEX_PUBLIC_USER</text><text class="s badt-s" x="${b.x + 12}" y="${b.y + 98}">✗ {developer} (not here)</text>`;
     if (k === 'yours') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">tables, views, PL/SQL</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">jobs (with CREATE JOB)</text><text class="s" x="${b.x + 12}" y="${b.y + 98}">not the app's pages</text>`;
     h += `<g class="node o-${b.o}${on ? ' lit' : ' dbv-none'}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="9"/><text class="t" x="${b.x + 12}" y="${b.y + 22}">${esc(b.t)}</text><text class="s" x="${b.x + 12}" y="${b.y + 40}">${esc(b.s)}</text>${extra}</g>`;
   });
@@ -1818,19 +1839,73 @@ document.querySelectorAll('#wayView [data-way]').forEach(b => b.addEventListener
   wayMode = b.dataset.way; document.querySelectorAll('#wayView [data-way]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWay(); }));
 drawWay();
 
+/* ---------- 1e. building an APEX app ---------- */
+const BB = {
+  browser: {x: 24, y: 96, w: 196, t: 'Browser', s: 'App Builder'},
+  dbusers: {x: 266, y: 96, w: 190, h: 112, t: 'DBA_USERS', s: 'database users'},
+  ws:      {x: 480, y: 74, w: 240, t: 'Workspace {workspace}', s: 'may use: {your_schema}'},
+  apxusr:  {x: 480, y: 144, w: 240, t: 'APEX user {developer}', s: 'developer in {workspace}'},
+  appdef:  {x: 480, y: 214, w: 240, t: 'Your app: pages, automations', s: 'rows here · parsing schema set'},
+  internal:{x: 480, y: 272, w: 240, h: 44, t: "APEX's own apps", s: 'App Builder… run as APEX_{version}'},
+  yours:   {x: 762, y: 74, w: 216, h: 120, t: '{your_schema}', s: 'a schema you own'}
+};
+const BLD = [
+  {t: 'Start: APEX is installed', on: ['internal'], edges: [], dbu: [], ws: false, usr: false, app: false, tbl: false, run: false,
+   say: 'APEX is installed: APEX_{version} holds APEX itself, and its own apps (App Builder, SQL Workshop…) run as APEX_{version}. There is no place for your app yet.'},
+  {t: '1. A schema for your app', on: ['dbusers', 'yours'], edges: [['dbusers', 'yours']], dbu: ['{your_schema}'], ws: false, usr: false, app: false, tbl: false, run: false,
+   say: 'A DBA runs CREATE USER {your_schema}. It is an ordinary database schema, not part of APEX yet. (Or step 2 creates it for you.)'},
+  {t: '2. A workspace that may use it', on: ['ws', 'yours'], edges: [['ws', 'yours']], dbu: ['{your_schema}'], ws: true, usr: false, app: false, tbl: false, run: false,
+   say: 'An instance admin creates the workspace {workspace} and assigns it {your_schema}. This is the link between APEX and your schema: a row in APEX\'s tables.'},
+  {t: '3. An APEX user to build with', on: ['apxusr', 'ws'], edges: [['apxusr', 'ws']], dbu: ['{your_schema}'], ws: true, usr: true, app: false, tbl: false, run: false,
+   say: 'The workspace admin creates the developer {developer}. It is an APEX user, not a database user: it is not in DBA_USERS.'},
+  {t: '4. Create the app', on: ['browser', 'apxusr', 'appdef', 'yours'], edges: [['browser', 'apxusr'], ['appdef', 'yours']], dbu: ['{your_schema}'], ws: true, usr: true, app: true, tbl: false, run: false,
+   say: 'In App Builder, {developer} creates an app and picks its parsing schema from the workspace\'s list: {your_schema}. The pages are saved as rows in APEX_{version}\'s tables; nothing is added to your schema yet.'},
+  {t: '5. Create your tables', on: ['browser', 'yours'], edges: [['browser', 'yours']], dbu: ['{your_schema}'], ws: true, usr: true, app: true, tbl: true, run: false,
+   say: 'Tables you create (in SQL Workshop, a script, or a SQL tool) land in {your_schema}. That is where your data lives.'},
+  {t: '6. The app runs', on: ['appdef', 'yours', 'dbusers'], edges: [['appdef', 'yours']], dbu: ['{your_schema}', 'APEX_PUBLIC_USER'], ws: true, usr: true, app: true, tbl: true, run: true,
+   say: 'A user opens a page: ORDS logs in as APEX_PUBLIC_USER, APEX reads the page from its tables, then runs the page\'s SQL as {your_schema}. Automations do the same, started by the scheduler instead of a browser.'}
+];
+let bldStep = 0;
+function drawBld(){
+  const s = BLD[bldStep];
+  let h = `<rect class="zone-db" x="8" y="8" width="226" height="314" rx="14"/><text class="lane" x="20" y="28">Outside the database</text>`;
+  h += `<rect class="zone-db" x="246" y="8" width="746" height="314" rx="14"/><text class="lane" x="260" y="28">Inside the database · FREEPDB1</text>`;
+  h += `<rect class="zone" x="256" y="40" width="210" height="272" rx="10"/><text class="lane" x="266" y="58">SYS</text>`;
+  h += `<rect class="zone" x="470" y="40" width="260" height="272" rx="10"/><text class="lane" x="480" y="58">APEX_{version} · APEX's tables</text>`;
+  h += `<rect class="zone" x="742" y="40" width="242" height="272" rx="10"/><text class="lane" x="752" y="58">Your schema</text>`;
+  const mid = k => { const b = BB[k], bh = b.h || 56; return {x: b.x + b.w / 2, y: b.y + bh / 2, l: b.x, r: b.x + b.w, t: b.y, b: b.y + bh}; };
+  s.edges.forEach(([a, c]) => { const A = mid(a), C = mid(c); h += `<path class="edge hot" d="M${A.r} ${A.y} C ${(A.r + C.l) / 2} ${A.y}, ${(A.r + C.l) / 2} ${C.y}, ${C.l} ${C.y}"/>`; });
+  const show = {dbusers: true, browser: true, internal: true, yours: bldStep >= 1, ws: s.ws, apxusr: s.usr, appdef: s.app};
+  Object.entries(BB).forEach(([k, b]) => {
+    const bh = b.h || 56, on = s.on.includes(k);
+    let sub = b.s, extra = '';
+    if (k === 'dbusers') extra = s.dbu.map((u, i) => `<text class="s" x="${b.x + 12}" y="${b.y + 62 + i * 16}">✓ ${esc(u)}</text>`).join('') + (s.usr ? `<text class="s badt-s" x="${b.x + 12}" y="${b.y + 62 + s.dbu.length * 16}">✗ {developer}</text>` : '');
+    if (k === 'yours') extra = `<text class="s" x="${b.x + 12}" y="${b.y + 62}">${s.tbl ? 'your tables and data' : 'no tables yet'}</text><text class="s" x="${b.x + 12}" y="${b.y + 80}">${s.run ? '▶ the app\'s SQL runs here' : ''}</text><text class="s" x="${b.x + 12}" y="${b.y + 98}">${s.app ? 'pages: not here (in APEX)' : ''}</text>`;
+    const cls = show[k] ? (on ? ' lit' : '') : ' mini absent';
+    h += `<g class="node o-${k === 'yours' ? 'you' : k === 'browser' ? 'ords' : k === 'dbusers' ? 'ora' : 'apx'}${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="9"/><text class="t" x="${b.x + 12}" y="${b.y + (bh > 50 ? 22 : 18)}">${esc(b.t)}</text><text class="s" x="${b.x + 12}" y="${b.y + (bh > 50 ? 40 : 34)}">${show[k] ? esc(sub) : 'not yet'}</text>${show[k] ? extra : ''}</g>`;
+  });
+  $('#bldSvg').innerHTML = h;
+  $('#bldSay').innerHTML = `<b>${esc(s.t)}.</b> ${esc(s.say)}`;
+  $('#bldPos').textContent = `Step ${bldStep} of ${BLD.length - 1}`;
+  $('#bldPrev').disabled = bldStep === 0; $('#bldNext').disabled = bldStep === BLD.length - 1;
+}
+$('#bldPrev').addEventListener('click', () => { if (bldStep > 0) { bldStep--; drawBld(); } });
+$('#bldNext').addEventListener('click', () => { if (bldStep < BLD.length - 1) { bldStep++; drawBld(); } });
+drawBld();
+
 /* ---------- 2. player ---------- */
-const DISP = '{apex_schema}.ORACLE_APEX_AUTOMATIONS  SCHEDULED';
+const DISP = 'APEX_{version}.ORACLE_APEX_AUTOMATIONS  SCHEDULED';
 const RUNS = [
   {t:'00:02:27', say:'Switched on with APEX_AUTOMATION.ENABLE. APEX stored the next run, 00:04:00. No new scheduler job was created: the only automations job is still the dispatcher.', jobs:[[DISP]], log:[], tab:[]},
   {t:'00:03:05', say:'The dispatcher wakes up and checks APEX\'s settings. The automation is due at 00:04:00, not yet, so it does nothing. The check takes a few milliseconds.', jobs:[[DISP.replace('SCHEDULED','RUNNING'),'new']], log:[], tab:[], lit:['sched','disp']},
   {t:'00:04:00', say:'The automation is now due, but nothing happens yet. Nothing is watching the clock for it. It waits for the dispatcher\'s next check.', jobs:[[DISP]], log:[], tab:[], lit:['table']},
   {t:'00:05:05.061', say:'The dispatcher runs again, reads the settings and finds the automation due.', jobs:[[DISP.replace('SCHEDULED','RUNNING'),'new']], log:[], tab:[], lit:['sched','disp']},
-  {t:'00:05:05.1', say:'It creates a one-off job named after the automation\'s ID: created disabled, six arguments set, then enabled. It has no repeat schedule and auto_drop = TRUE.', jobs:[[DISP.replace('SCHEDULED','RUNNING')],['{apex_schema}.APEX$AUTOMATION_{automation_id}  one-off','new']], log:[], tab:[], lit:['disp','oneoff']},
-  {t:'00:05:05.383', say:'The scheduler starts the one-off job as a background session. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({automation_id}, \'Y\', \'Y\', {app_id}, {workspace_id}, null).', jobs:[[DISP],['{apex_schema}.APEX$AUTOMATION_{automation_id}  RUNNING','new']], log:[], tab:[], lit:['sched','oneoff']},
-  {t:'00:05:05.497', say:'APEX sets up app {app_id}, switches to the app\'s schema, {your_schema}, and starts a log row.', jobs:[[DISP],['{apex_schema}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  started 00:05:05.497','new']], tab:[], lit:['oneoff','code']},
-  {t:'00:05:05.566', say:'Your action\'s PL/SQL runs and inserts its row. It records schema {your_schema}, app {app_id} and APEX user "nobody". It can\'t see its own job name, because that job belongs to {apex_schema}.', jobs:[[DISP],['{apex_schema}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  started 00:05:05.497']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody','new']], lit:['code']},
-  {t:'00:05:05.569', say:'APEX marks the log row SUCCESS and works out the next due time, 00:07:00.', jobs:[[DISP],['{apex_schema}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  SUCCESS 00:05:05.569','new']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody']], lit:['code','table']},
-  {t:'00:05:06', say:'The one-off job finishes and deletes itself. Only one line in the scheduler\'s run history remains. At 00:07:05 the whole cycle repeats with a new one-off job of the same name.', jobs:[[DISP],['{apex_schema}.APEX$AUTOMATION_{automation_id}  dropped','gone']], log:[['{your_automation}  is_job=Yes  SUCCESS 00:05:05.569']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody']], lit:['sched']}
+  {t:'00:05:05.1', say:'It creates a one-off job named after the automation\'s ID: created disabled, six arguments set, then enabled. It has no repeat schedule and auto_drop = TRUE.', jobs:[[DISP.replace('SCHEDULED','RUNNING')],['APEX_{version}.APEX$AUTOMATION_{automation_id}  one-off','new']], log:[], tab:[], lit:['disp','oneoff']},
+  {t:'00:05:05.383', say:'The scheduler starts the one-off job as a background session. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({automation_id}, \'Y\', \'Y\', {app_id}, {workspace_id}, null).', jobs:[[DISP],['APEX_{version}.APEX$AUTOMATION_{automation_id}  RUNNING','new']], log:[], tab:[], lit:['sched','oneoff']},
+  {t:'00:05:05.497', say:'APEX sets up app {app_id}, switches to the app\'s schema, {your_schema}, and starts a log row.', jobs:[[DISP],['APEX_{version}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  started 00:05:05.497','new']], tab:[], lit:['oneoff','code']},
+  {t:'00:05:05.566', say:'Your action\'s PL/SQL runs and inserts its row. It records schema {your_schema}, app {app_id} and APEX user "nobody". It can\'t see its own job name, because that job belongs to APEX_{version}.', jobs:[[DISP],['APEX_{version}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  started 00:05:05.497']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody','new']], lit:['code']},
+  {t:'00:05:05.569', say:'APEX marks the log row SUCCESS and works out the next due time, 00:07:00.', jobs:[[DISP],['APEX_{version}.APEX$AUTOMATION_{automation_id}  RUNNING']], log:[['{your_automation}  is_job=Yes  SUCCESS 00:05:05.569','new']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody']], lit:['code','table']},
+  {t:'00:05:06', say:'The one-off job finishes and deletes itself. Only one line in the scheduler\'s run history remains. At 00:07:05 the whole cycle repeats with a new one-off job of the same name.', jobs:[[DISP],['APEX_{version}.APEX$AUTOMATION_{automation_id}  dropped','gone']], log:[['{your_automation}  is_job=Yes  SUCCESS 00:05:05.569']], tab:[['AUTOMATION  00:05:05.566  {your_schema}  app {app_id}  nobody']], lit:['sched']}
 ];
 let step = 0, timer = null;
 const paneHtml = rows => rows.length ? rows.map(([txt, cls]) => `<li class="${cls||''}">${esc(txt)}</li>`).join('') : '<li class="empty">(no rows)</li>';
@@ -1872,14 +1947,14 @@ const MINI = [
 const MEDGE = {'1-2': 'M178 130 L210 130', '2-0': 'M426 122 C 434 122, 432 76, 440 76', '2-3': 'M426 138 C 434 138, 432 152, 440 152',
   '1-3': 'M105 108 C 105 40, 380 40, 470 130', '3-4': 'M630 146 C 700 112, 800 112, 862 130', '3-5': 'M630 152 L650 152', '4-5': 'M862 146 C 845 170, 835 170, 828 158'};
 const LANE_ZONE = {0: 'apex', 1: 'sys', 2: 'apex', 3: 'apex', 4: 'app', 5: 'apex'};
-const ZONE_NAME = {sys: 'Scheduler (SYS)', apex: "APEX's own schema ({apex_schema})", app: 'your app schema ({your_schema})'};
+const ZONE_NAME = {sys: 'Scheduler (SYS)', apex: "APEX's own schema (APEX_{version})", app: 'your app schema ({your_schema})'};
 function activeZones(cur){ const z = []; FEV.forEach(([s, l]) => { if (s === cur && !z.includes(LANE_ZONE[l])) z.push(LANE_ZONE[l]); }); return ['sys', 'apex', 'app'].filter(k => z.includes(k)); }
 function drawMini(cur){
   const ev = {}; FEV.forEach(([s, l, lab]) => { if (s === cur) ev[l] = lab; });
   const az = activeZones(cur);
   let h = `<rect class="zone-db" x="6" y="6" width="1060" height="184" rx="14"/><text class="lane" x="20" y="24">Inside the database · where each player lives</text>`;
   h += `<rect class="zone${az.includes('sys') ? ' zone-on' : ''}" x="18" y="32" width="172" height="150" rx="10"/><text class="lane" x="28" y="48">Scheduler · SYS</text>`;
-  h += `<rect class="zone${az.includes('apex') ? ' zone-on' : ''}" x="202" y="32" width="638" height="150" rx="10"/><text class="lane" x="212" y="48">{apex_schema} · APEX's own schema</text>`;
+  h += `<rect class="zone${az.includes('apex') ? ' zone-on' : ''}" x="202" y="32" width="638" height="150" rx="10"/><text class="lane" x="212" y="48">APEX_{version} · APEX's own schema</text>`;
   h += `<rect class="zone${az.includes('app') ? ' zone-on' : ''}" x="852" y="32" width="210" height="150" rx="10"/><text class="lane" x="862" y="48">Your app schema</text>`;
   const litE = FAR.filter(([s]) => s === cur).map(([, a, b]) => a + '-' + b);
   Object.entries(MEDGE).forEach(([k, d]) => { h += `<path class="edge${litE.includes(k) ? ' hot' : ''}" d="${d}"/>`; });
@@ -2047,7 +2122,7 @@ function fDraw(msg){
   svg.setAttribute('viewBox', `0 0 ${W} ${bottom + 30}`);
   let h = `<rect class="zone-db" x="8" y="8" width="${W - 16}" height="${bottom + 14}" rx="16"/><text class="lane" x="24" y="30">Oracle Database · inside one PDB · no browser, no ORDS</text>`;
   h += `<rect class="zone" x="22" y="44" width="170" height="${bottom - 30}" rx="12"/><text class="lane" x="34" y="64">Scheduler</text><text class="cap" x="34" y="82">owner: SYS</text><text class="cap" x="34" y="97">built-in job scheduler</text>`;
-  h += `<rect class="zone" x="204" y="44" width="680" height="${bottom - 30}" rx="12"/><text class="lane" x="216" y="64">APEX's own schema</text><text class="cap" x="216" y="82">owner: {apex_schema}</text><text class="cap" x="216" y="97">installed with APEX</text>`;
+  h += `<rect class="zone" x="204" y="44" width="680" height="${bottom - 30}" rx="12"/><text class="lane" x="216" y="64">APEX's own schema</text><text class="cap" x="216" y="82">owner: APEX_{version}</text><text class="cap" x="216" y="97">installed with APEX</text>`;
   h += `<rect class="zone" x="896" y="44" width="164" height="${bottom - 30}" rx="12"/><text class="lane" x="906" y="64">Your app schemas</text><text class="cap" x="906" y="82">owner: your app</text><text class="cap" x="906" y="97">code runs here</text>`;
   h += `<text class="note" x="446" y="90">automation settings (APEX tables)</text><text class="note" x="664" y="90">jobs it creates</text>`;
   const chip = (x, y, label, key, kind) => `<g class="chip-svg ${kind || ''}" data-chip="${key}" tabindex="0" role="button" aria-label="${label}"><rect x="${x}" y="${y}" width="${Math.round(label.length * 6.4 + 16)}" height="18" rx="9"/><text x="${x + 8}" y="${y + 12.5}">${label}</text></g>`;
@@ -2128,9 +2203,9 @@ function fExplain(k, n, ws){
   const T = {
     sch: ['DBMS_SCHEDULER', 'The database\'s built-in job scheduler, owned by SYS. APEX gave ORACLE_APEX_AUTOMATIONS a repeat interval, FREQ=MINUTELY;INTERVAL=2;BYSECOND=5: every 2 minutes, at 5 seconds past the minute (00:59:05, 01:01:05, 01:03:05 in the lab). The scheduler works out the next run time from it and starts the job then; the runs are pinned to the clock, not counted from when the last one finished. It knows nothing about individual automations. It also runs the one-off jobs the check creates, as background sessions inside the database.'],
     schema: [`${schemaOf(ws)}`, `The schema behind the apps in ${ws}: where your tables live. APEX switches to it before running an automation's actions, so the code works on your tables without a schema prefix. Nothing here is a scheduler job.`],
-    disp: ['ORACLE_APEX_AUTOMATIONS', 'A permanent scheduler job in {apex_schema}, created by SYS when APEX was installed. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS with no arguments, so it belongs to no app. Each run reads every automation\'s next-due time from APEX\'s tables, in every app and workspace, and creates a one-off job for each one that\'s due. A run takes a few milliseconds.'],
+    disp: ['ORACLE_APEX_AUTOMATIONS', 'A permanent scheduler job in APEX_{version}, created by SYS when APEX was installed. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS with no arguments, so it belongs to no app. Each run reads every automation\'s next-due time from APEX\'s tables, in every app and workspace, and creates a one-off job for each one that\'s due. A run takes a few milliseconds.'],
     auto: [`Automation ${n}`, a ? `Not a scheduler object: a row in APEX's own tables (APEX_APPL_AUTOMATIONS), created, changed and deleted in App Builder. It holds the schedule (${sch}), the status (${a.on ? 'Active' : 'Disabled'}) and the next due time (${!schMin(a.sch) ? 'none: an On Demand automation runs only when code calls APEX_AUTOMATION.EXECUTE (a PL/SQL package, not REST), never by the check' : !a.on ? 'none while disabled' : fmtD(a.due)}). Changing it creates no scheduler job.` : ''],
-    job: [`APEX$AUTOMATION_{id_${n}}`, `A one-off scheduler job in {apex_schema}, created by the check for this run only. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({id_${n}}, 'Y', 'Y', app, workspace, null), runs automation ${n}'s actions in its app's schema, then drops itself (auto_drop = TRUE). The next run gets a new job with the same name.`]
+    job: [`APEX$AUTOMATION_{id_${n}}`, `A one-off scheduler job in APEX_{version}, created by the check for this run only. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION({id_${n}}, 'Y', 'Y', app, workspace, null), runs automation ${n}'s actions in its app's schema, then drops itself (auto_drop = TRUE). The next run gets a new job with the same name.`]
   }[k];
   if (T && T[1]) { $('#fWhatT').textContent = T[0]; $('#fWhatP').textContent = T[1]; }
 }
@@ -2152,7 +2227,7 @@ const CHG = {
 let civ = 2;
 function drawChange(){
   document.querySelectorAll('[data-iv]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.iv === civ)));
-  $('#cCmd').textContent = `begin\n  dbms_scheduler.set_attribute(\n    name      => '{apex_schema}.ORACLE_APEX_AUTOMATIONS',\n    attribute => 'repeat_interval',\n    value     => 'FREQ=MINUTELY;INTERVAL=${civ};BYSECOND=5');\nend;\n/`;
+  $('#cCmd').textContent = `begin\n  dbms_scheduler.set_attribute(\n    name      => 'APEX_{version}.ORACLE_APEX_AUTOMATIONS',\n    attribute => 'repeat_interval',\n    value     => 'FREQ=MINUTELY;INTERVAL=${civ};BYSECOND=5');\nend;\n/`;
   $('#cAfter').textContent = CHG[civ].after;
   $('#cRuns').innerHTML = CHG[civ].runs.map(r => `<li>${r}  {your_automation} (due every minute)  SUCCESS</li>`).join('');
   $('#cOut').textContent = CHG[civ].out;
@@ -2237,15 +2312,15 @@ drawPipe();
 /* ---------- 4. roles ---------- */
 const QS = [
   {q:'What schedule does my automation have, and when is it next due?', sql:"select name, polling_interval, polling_status_code,\n       polling_last_run_timestamp, polling_next_run_timestamp\nfrom   apex_appl_automations\nwhere  application_id = {app_id};",
-   dev:['yes','{your_automation}  FREQ=MINUTELY;INTERVAL=2  ACTIVE  last 00:13:05  next 00:15:00'], dba:['yes','Same rows. A DBA can also query it as {apex_schema}.APEX_APPL_AUTOMATIONS.']},
+   dev:['yes','{your_automation}  FREQ=MINUTELY;INTERVAL=2  ACTIVE  last 00:13:05  next 00:15:00'], dba:['yes','Same rows. A DBA can also query it as APEX_{version}.APEX_APPL_AUTOMATIONS.']},
   {q:'Did each run succeed, and did the scheduler start it?', sql:"select automation_name, is_job, status_code, start_timestamp\nfrom   apex_automation_log\nwhere  application_id = {app_id}\norder  by start_timestamp desc;",
    dev:['yes','{your_automation}  Yes  SUCCESS  00:15:05\n{your_automation}  Yes  SUCCESS  00:13:05\n(is_job = Yes means a scheduler job ran it)'], dba:['yes','Same rows.']},
-  {q:'How often does APEX check for due automations?', sql:"select repeat_interval, enabled, state\nfrom   dba_scheduler_jobs\nwhere  owner = '{apex_schema}'\nand    job_name = 'ORACLE_APEX_AUTOMATIONS';",
+  {q:'How often does APEX check for due automations?', sql:"select repeat_interval, enabled, state\nfrom   dba_scheduler_jobs\nwhere  owner = 'APEX_{version}'\nand    job_name = 'ORACLE_APEX_AUTOMATIONS';",
    dev:['no','ORA-00942: table or view "SYS"."DBA_SCHEDULER_JOBS" does not exist\n(Try ALL_SCHEDULER_JOBS instead: it returns 0 APEX jobs.)'], dba:['yes','FREQ=MINUTELY;INTERVAL=2;BYSECOND=5  TRUE  SCHEDULED']},
-  {q:'Can I see APEX\'s own jobs at all?', sql:"select count(*) apex_jobs_visible\nfrom   all_scheduler_jobs\nwhere  owner = '{apex_schema}';",
+  {q:'Can I see APEX\'s own jobs at all?', sql:"select count(*) apex_jobs_visible\nfrom   all_scheduler_jobs\nwhere  owner = 'APEX_{version}';",
    dev:['no','APEX_JOBS_VISIBLE\n-----------------\n                0'], dba:['yes','18 jobs, for example ORACLE_APEX_AUTOMATIONS, ORACLE_APEX_MAIL_QUEUE, ORACLE_APEX_REST_SOURCE_SYNC, ORACLE_APEX_PURGE_SESSIONS.']},
   {q:'Which scheduler job ran my automation, and with what arguments?', sql:"select owner, job_name, operation, status\nfrom   dba_scheduler_job_log\nwhere  job_name like 'APEX$AUTOMATION%';",
-   dev:['no','ORA-00942 again. A developer never sees APEX$AUTOMATION_{automation_id}.'], dba:['yes','{apex_schema}  APEX$AUTOMATION_{automation_id}  RUN  SUCCEEDED\nArguments (caught live): {automation_id}, Y, Y, {app_id}, {workspace_id}, (null)']},
+   dev:['no','ORA-00942 again. A developer never sees APEX$AUTOMATION_{automation_id}.'], dba:['yes','APEX_{version}  APEX$AUTOMATION_{automation_id}  RUN  SUCCEEDED\nArguments (caught live): {automation_id}, Y, Y, {app_id}, {workspace_id}, (null)']},
   {q:'What are my own scheduler jobs doing?', sql:"select job_name, job_type, repeat_interval, enabled, state\nfrom   user_scheduler_jobs;",
    dev:['yes','{your_job}  PLSQL_BLOCK  FREQ=MINUTELY;INTERVAL=2  TRUE  SCHEDULED'], dba:['yes','Same, from DBA_SCHEDULER_JOBS where owner = \'{your_schema}\'.']}
 ];
@@ -2262,13 +2337,13 @@ drawRoles();
 
 /* ---------- 5. compare ---------- */
 const CMP = [
-  ['Owner / created by', '{your_schema} / {your_schema}', '{apex_schema} / SYS', 'Two different facts about a job. Owner (the OWNER column) is the schema the job lives in, written {owner}.{job}, just as a table belongs to a schema. Created by (the JOB_CREATOR column) is the account that ran CREATE_JOB. Your own job is owned and created by {your_schema}, because you connect as {your_schema} and create it there. APEX\'s jobs live in {apex_schema}, whoever your automation belongs to, and the database recorded SYS as their creator (seen in the lab for both the dispatcher and the one-off job). Because they live in {apex_schema}, a developer connected as {your_schema} can\'t see them.'],
+  ['Owner / created by', '{your_schema} / {your_schema}', 'APEX_{version} / SYS', 'Two different facts about a job. Owner (the OWNER column) is the schema the job lives in, written {owner}.{job}, just as a table belongs to a schema. Created by (the JOB_CREATOR column) is the account that ran CREATE_JOB. Your own job is owned and created by {your_schema}, because you connect as {your_schema} and create it there. APEX\'s jobs live in APEX_{version}, whoever your automation belongs to, and the database recorded SYS as their creator (seen in the lab for both the dispatcher and the one-off job). Because they live in APEX_{version}, a developer connected as {your_schema} can\'t see them.'],
   ['Lifetime', 'Permanent; repeats itself', 'New job per run; auto_drop = TRUE', 'APEX creates the job only when a run is due, and it deletes itself afterwards. Between runs there is nothing to see.'],
   ['Who decides when it runs', 'The scheduler, from repeat_interval', 'APEX, from its own "next run"; the dispatcher checks every 2 min', 'So an automation starts up to about 2 minutes after it is due. Your own job starts on the second it is scheduled.'],
   ['What it calls', 'Your PL/SQL block', 'WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION with 6 arguments', 'The arguments are the automation ID, "is a job" = Y, "is scheduled" = Y, the app, the workspace and a debug level. They match the readable package spec.'],
   ['What your code sees', 'Session user {your_schema}; no APEX context', 'Schema {your_schema}; app {app_id}; APEX user "nobody"; session user showed SYS', 'APEX switches to your app\'s parsing schema before running your actions, so your tables work without a prefix. v(\'APP_ID\') is set, and there is no signed-in APEX user.'],
   ['Logging', 'Scheduler run history', 'Scheduler run history + APEX_AUTOMATION_LOG', 'The APEX log is the one a developer can read.'],
-  ['Needs CREATE JOB?', 'Yes, to create it', 'Yes. APEX refuses to activate a scheduled automation without it (ORA-01031)', 'This surprised people in the lab. The job that runs belongs to {apex_schema}, yet APEX still checks that the app\'s schema has CREATE JOB when you switch the schedule on.']
+  ['Needs CREATE JOB?', 'Yes, to create it', 'Yes. APEX refuses to activate a scheduled automation without it (ORA-01031)', 'This surprised people in the lab. The job that runs belongs to APEX_{version}, yet APEX still checks that the app\'s schema has CREATE JOB when you switch the schedule on.']
 ];
 let cmpPick = 0;
 function drawCmp(){
@@ -2281,11 +2356,11 @@ drawCmp();
 
 /* ---------- 6. proof ---------- */
 const PROOF = [
-  'Listed every scheduler job owned by {apex_schema} as a DBA: 18 jobs from the installer, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS calls EXECUTE_DUE_AUTOMATIONS every 2 minutes at :05.',
+  'Listed every scheduler job owned by APEX_{version} as a DBA: 18 jobs from the installer, each calling one APEX procedure. ORACLE_APEX_AUTOMATIONS calls EXECUTE_DUE_AUTOMATIONS every 2 minutes at :05.',
   'Read the readable part of the APEX package WWV_FLOW_AUTOMATION. Its spec names get_job_name (a job per automation) and execute_automation(p_is_job, p_is_scheduled, …).',
   'Gave the app\'s schema CREATE JOB, created a small table, imported a scheduled test automation and switched it on. No job appeared: only the next run time was stored.',
   'Watched the scheduler log. Every 2 minutes the dispatcher ran, then APEX$AUTOMATION_{automation_id} about 0.1 s later.',
-  'Caught the one-off job live with a 20 ms polling block: owner {apex_schema}, creator SYS, one-off, auto_drop TRUE, and 6 arguments matching the spec.',
+  'Caught the one-off job live with a 20 ms polling block: owner APEX_{version}, creator SYS, one-off, auto_drop TRUE, and 6 arguments matching the spec.',
   'Ran an ordinary job doing the same insert every 2 minutes, and compared what each one\'s code saw.',
   'Signed in as the developer schema and tried the same questions. The APEX views work; the scheduler\'s APEX jobs are invisible (0 rows, or ORA-00942).',
   'Changed the check itself, as a DBA, to every 3 minutes and then every 1 minute, with an automation due every minute. It ran every 3 minutes, then every minute, following the check. Then put the check back to every 2 minutes.',
@@ -2320,7 +2395,7 @@ document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
 const QUIZ = [
   {q:'You create three scheduled automations. How many permanent scheduler jobs does APEX add?', o:['Three, one per automation','One per app','None: the existing ORACLE_APEX_AUTOMATIONS job handles all of them'], a:2, w:'Enabling a scheduled automation stores its schedule in APEX\'s tables; it creates no job. The one dispatcher job, created at install time, handles every automation.'},
   {q:'Your automation is due at 10:04:00. When does it start?', o:['Exactly 10:04:00','At the dispatcher\'s next check, for example 10:05:05','Only when someone opens App Builder'], a:1, w:'Nothing watches the clock for your automation. The dispatcher checks every 2 minutes at 5 seconds past, and starts what is due at that moment.'},
-  {q:'Who owns the APEX$AUTOMATION_{automation_id} job?', o:['Your app\'s schema','{apex_schema}','ORDS_PUBLIC_USER'], a:1, w:'It belongs to the APEX schema and was created by SYS. That\'s why your schema can\'t see it, even though your code runs inside it.'},
+  {q:'Who owns the APEX$AUTOMATION_{automation_id} job?', o:['Your app\'s schema','APEX_{version}','ORDS_PUBLIC_USER'], a:1, w:'It belongs to the APEX schema and was created by SYS. That\'s why your schema can\'t see it, even though your code runs inside it.'},
   {q:'What happens to APEX$AUTOMATION_{automation_id} after the run?', o:['It stays, waiting for the next run','It is disabled','It deletes itself (auto_drop = TRUE); the next run creates a new one'], a:2, w:'It is a one-off job. Only its line in the scheduler\'s run history remains.'},
   {q:'As a developer without DBA rights, how can you see your automation\'s interval and next run?', o:['DBA_SCHEDULER_JOBS','APEX_APPL_AUTOMATIONS, or App Builder','You can\'t'], a:1, w:'APEX_APPL_AUTOMATIONS shows POLLING_INTERVAL, POLLING_LAST_RUN_TIMESTAMP and POLLING_NEXT_RUN_TIMESTAMP. DBA_SCHEDULER_JOBS gives a developer ORA-00942.'},
   {q:'Is ORDS needed for a scheduled automation to run?', o:['Yes, every run goes through ORDS','No. The database scheduler starts it inside the database','Only for the first run'], a:1, w:'ORDS serves the APEX screens. The run path is scheduler → dispatcher → one-off job → your code, all inside the database. (Stopping ORDS during a run wasn\'t tried in the lab, so this is inferred from that path.)'},
@@ -2330,7 +2405,7 @@ const QUIZ = [
   {q:'You have 10 scheduled automations across two workspaces. How many scheduler jobs run the checks?', o:['10','2, one per workspace','1: ORACLE_APEX_AUTOMATIONS, which starts a one-off job for each automation that is due'], a:2, w:'The check job takes no arguments and belongs to no app, and there is only one. Each run reads every automation and creates APEX$AUTOMATION_{automation_id} for each one due.'},
   {q:'Automation 1 loads staging from an API; Automation 2 merges staging into core. How do you make sure 2 never runs before 1 has finished?', o:['Schedule 2 thirty minutes after 1 and nothing else','Either chain them (2 On Demand, started by 1\'s last action) or schedule both and give 2 a guard query that only returns finished, unmerged loads','Run both every minute'], a:1, w:'Both were tested in the lab. Chained: APEX logged 2 with IS_JOB = No, because it ran inside 1\'s run. Guarded: the merge logged NO_ACTION when no finished load existed, merged load 4 once it did, and did nothing on a second try. Two plain schedules are linked only by the clock.'},
   {q:'The API returns 2 carts: one with 4 products, one with 2. How many rows land in the flat CART_STAGE table, and how many in CART_HEADER?', o:['2 and 2','6 and 2','6 and 6'], a:1, w:'Seen in the lab: JSON_TABLE with NESTED PATH makes one staging row per line (6), repeating the header values; the merge then keeps one CART_HEADER row per cart (2) and 6 CART_LINE rows.'},
-  {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to {apex_schema}.'},
+  {q:'Your schema doesn\'t have CREATE JOB. What happens when you switch a scheduled automation on?', o:['It works, because APEX owns the job','APEX refuses with ORA-01031 (insufficient privileges)','It runs once, then stops'], a:1, w:'Seen in the lab: APEX checks for CREATE JOB on the app\'s schema when you activate the schedule, even though the job that runs belongs to APEX_{version}.'},
   {q:'An automation\'s code raises an error. What does DBA_SCHEDULER_JOB_RUN_DETAILS show for its one-off job?', o:['FAILED, with the error number','SUCCEEDED: APEX catches the error; the failure is only in APEX_AUTOMATION_LOG','Nothing: failed jobs are not logged'], a:1, w:'Tested in the lab: the scheduler logged SUCCEEDED with error 0, while APEX_AUTOMATION_LOG said FAILURE and APEX_AUTOMATION_MSG_LOG had ORA-20001. The one-off job was dropped either way.'}
 ];
 let right = 0, answered = 0;
