@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-oiFXznpv24RjK/ZIAQH/RKZSZiEGbkY57sy/hqkDWNc='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2iqwRidgfknidHiKSgEfNzaupriyZ42+O1L9rNABNs=' 'sha256-K1rMyl7nvS53T+XtOeewW8/2Gxblgx5HhjnLfVnmlg4='; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* Learning Lab: apply the saved Day/Twilight/Dark mode before the page paints */try{var t=localStorage.getItem("lab-theme");if(t==="light")t="day";if(t==="day"||t==="twilight"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How APEX Runs Automations</title>
@@ -252,6 +252,12 @@ tr.st-core td:first-child{border-left:3px solid var(--ok)}
 .bad-cell{background:var(--bad-soft)}
 .ok-cell{background:var(--ok-soft)}
 #miniSvg{min-width:940px}
+.zmore{cursor:pointer}
+.zmore:focus{outline:none}
+.zmore-hit{fill:transparent}
+.zmore:hover .zmore-hit,.zmore:focus .zmore-hit{fill:var(--a-soft)}
+.zl{font:11.5px var(--mono);fill:var(--fg)}
+.zlink{font:600 12px var(--sans);fill:var(--a)}
 .zone.zone-on{stroke:var(--hot);stroke-width:2.5;fill:var(--hot-soft);opacity:1}
 .where-now{margin:8px 0 0;font-weight:600;color:var(--hot)}
 .node.mini.absent{opacity:.25}
@@ -326,11 +332,11 @@ footer{color:var(--muted);font-size:.8rem}
 
 <section id="map">
   <h2>1. The big picture: two separate paths</h2>
-  <p class="lead">The top path is how you set up an automation: your browser, ORDS and the APEX screens. The bottom path is how it runs: the database scheduler, with no browser and no ORDS. Click any box.</p>
+  <p class="lead">Each box sits where it really lives. The top band is <b>outside the database</b>: your computer and the web server (Tomcat with ORDS), used only to set an automation up. The bottom band is <b>inside the database</b>, split by owner: the scheduler (SYS), APEX's own schema and your app's schema. An automation is set up through the web (①) and runs entirely inside the database (②). Click any box.</p>
   <div class="analogy"><b>Analogy:</b> a hotel wake-up service. You tell the front desk (App Builder through ORDS) to wake you at 7. The desk writes it in a book (APEX's automation table). A night porter (<code>ORACLE_APEX_AUTOMATIONS</code>) walks the corridor every 2 minutes with the book. When a wake-up is due, he sends a bellboy (<code>APEX$AUTOMATION_{automation_id}</code>) who knocks on your door (runs your code) and then goes home. The front desk isn't involved in the knock.</div>
   <div class="mapgrid">
     <div class="card map">
-      <svg id="mapSvg" viewBox="0 0 1000 370" role="group" aria-label="Map of how an APEX automation is set up and how it runs"></svg>
+      <svg id="mapSvg" viewBox="0 0 1000 486" role="group" aria-label="Map of how an APEX automation is set up and how it runs"></svg>
       <div class="legend">
         <span class="lg-ords"><b>ORDS / Tomcat</b> (web only)</span>
         <span class="lg-apx"><b>Owned by APEX</b> ({apex_schema})</span>
@@ -340,6 +346,55 @@ footer{color:var(--muted);font-size:.8rem}
     </div>
     <div class="card detail" id="mapDetail" aria-live="polite"></div>
   </div>
+  <details class="card fkey" id="schedMore" style="margin-top:12px"><summary><b>Inside the Scheduler · SYS zone: what else it runs</b> (click to open)</summary>
+    <p style="margin-top:10px">The <span class="lg-sch"><b>scheduler</b></span> is not an APEX thing. It is the database's own job runner, owned by SYS, and it runs <b>every owner's jobs</b>: Oracle's housekeeping, APEX's jobs, ORDS's job and any job you create. APEX's automations check is just one job among them.</p>
+    <dl>
+      <dt>What the scheduler is made of</dt><dd>The package <code>DBMS_SCHEDULER</code> (to create, change and run jobs), a coordinator background process <code>CJQ0</code> that wakes up when a job is due, and job slave processes <code>J000</code>, <code>J001</code>… that run the jobs. The parameter <code>job_queue_processes</code> caps how many jobs run at once: <b>4 in the lab</b>. At the moment of the check, the lab had CJQ0 and two slaves (J000, J001).</dd>
+      <dt>Who it shares slaves with</dt><dd>All jobs below share the same slaves. If all of them are busy, a due job waits for a free slave. That is one reason a DBA watches long-running jobs.</dd>
+    </dl>
+    <h3 style="margin:14px 0 6px">Jobs in the lab's database, by owner</h3>
+    <div class="wrap"><table>
+      <thead><tr><th>Owner</th><th>Jobs</th><th>Enabled</th><th>What they are</th></tr></thead>
+      <tbody>
+        <tr><td><code>SYS</code></td><td>26</td><td>15</td><td>Oracle's own housekeeping, installed with the database</td></tr>
+        <tr><td><code>{apex_schema}</code></td><td>18</td><td>12</td><td>APEX's jobs, including <code>ORACLE_APEX_AUTOMATIONS</code> (section 2)</td></tr>
+        <tr><td><code>ORDS_METADATA</code></td><td>1</td><td>1</td><td>ORDS's own cleanup job</td></tr>
+        <tr><td>your schemas</td><td>2</td><td>0</td><td>Jobs made earlier in the lab with <code>DBMS_SCHEDULER.CREATE_JOB</code> (section 8), now switched off or finished</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin:14px 0 6px">Examples of the other jobs</h3>
+    <div class="wrap"><table>
+      <thead><tr><th>Job</th><th>Owner</th><th>Repeat interval or schedule</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>PURGE_LOG</code></td><td>SYS</td><td><code>DAILY_PURGE_SCHEDULE</code></td><td>Deletes old scheduler log rows. The lab keeps <b>30 days</b> (<code>LOG_HISTORY</code>), which is why old runs of APEX's jobs disappear from <code>DBA_SCHEDULER_JOB_RUN_DETAILS</code>.</td></tr>
+        <tr><td><code>CLEANUP_ONLINE_IND_BUILD</code>, <code>CLEANUP_TRANSIENT_TYPE</code> and 5 more <code>CLEANUP_*</code></td><td>SYS</td><td><code>FREQ=HOURLY</code>, every 1, 2 or 12 hours (one is daily)</td><td>Tidy up what interrupted or finished operations leave behind: half-built indexes, temporary types and packages</td></tr>
+        <tr><td><code>ORA$AT_OS_OPT_SY_…</code>, <code>ORA$AT_SA_SPC_SY_…</code>, <code>ORA$AT_SQ_SQL_SW_…</code></td><td>SYS</td><td>A maintenance <b>window</b> (below)</td><td>The three automatic maintenance tasks: <b>optimizer statistics</b>, <b>space advisor</b> and <b>SQL tuning advisor</b></td></tr>
+        <tr><td><code>ORA$AUTOTASK_CLEAN</code></td><td>SYS</td><td><code>DAILY_PURGE_SCHEDULE</code></td><td>Cleans up after those maintenance tasks</td></tr>
+        <tr><td><code>BSLN_MAINTAIN_STATS_JOB</code></td><td>SYS</td><td>its own schedule</td><td>Keeps performance baselines up to date</td></tr>
+        <tr><td><code>ORDS_HOUSEKEEPING_JOB</code></td><td>ORDS_METADATA</td><td><code>FREQ=HOURLY;INTERVAL=1</code></td><td>ORDS's cleanup. It runs inside the database, not in Tomcat.</td></tr>
+        <tr><td><code>ORACLE_APEX_AUTOMATIONS</code></td><td>{apex_schema}</td><td><code>FREQ=MINUTELY;INTERVAL=2;BYSECOND=5</code></td><td>The automations check, the subject of this page</td></tr>
+        <tr><td>your own job</td><td>{your_schema}</td><td>whatever you set</td><td>A job you create yourself; a DBA sees it next to all of the above</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin:14px 0 6px">Windows: when Oracle does its heavy housekeeping</h3>
+    <p style="margin:0">A <b>window</b> is a named time slot. The three maintenance tasks run only inside the open windows. In the lab: <b>Monday to Friday at 22:00 for 4 hours</b>, and <b>Saturday and Sunday from 06:00 for 20 hours</b>. APEX's check ignores windows: it keeps its 2-minute repeat interval day and night.</p>
+    <p class="small" style="margin:10px 0 0">A DBA sees all of this in <code>DBA_SCHEDULER_JOBS</code>, <code>DBA_SCHEDULER_WINDOWS</code> and <code>DBA_AUTOTASK_CLIENT</code>; a developer sees none of it (section 7). The counts are from the lab database (Oracle AI Database 26ai Free, release 23.26, with APEX 24.1) and will differ on yours. Job names starting <code>ORA$</code> and the numbers after them vary by release. <span class="tag tested">tested</span> read-only, as a DBA.</p>
+    <details style="margin-top:8px"><summary class="small">The query</summary><pre>select owner, count(*) jobs,
+       sum(case when enabled = 'TRUE' then 1 else 0 end) enabled_jobs
+from   dba_scheduler_jobs
+group  by owner order by owner;
+
+select owner, job_name, enabled, state,
+       nvl(repeat_interval, schedule_name) schedule
+from   dba_scheduler_jobs
+where  owner not like 'APEX%'
+order  by owner, job_name;
+
+select window_name, enabled, repeat_interval, duration
+from   dba_scheduler_windows;
+
+select name, value from v$parameter where name = 'job_queue_processes';</pre></details>
+  </details>
 <p class="small evlinks">Lab screens: <a href="#evidence" data-ev="ev-jobs">the 18 APEX jobs</a> · <a href="#evidence" data-ev="ev-list">the Automations list</a></p>
 </section>
 
@@ -1294,51 +1349,74 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 
 /* ---------- 1. map ---------- */
 const NODES = [
-  {id:'browser', x:20, y:46, w:210, t:'Your browser', s:'App Builder', o:'ords',
+  {id:'browser', x:32, y:62, w:206, lives:'Your computer (outside the database)', t:'Your browser', s:'App Builder', o:'ords',
    what:'Where you create the automation and set its schedule, for example FREQ=MINUTELY;INTERVAL=2.', own:'You', see:'You', ev:'tested'},
-  {id:'ords', x:270, y:46, w:210, t:'ORDS in Tomcat', s:'web gateway', o:'ords',
+  {id:'ords', x:282, y:62, w:206, lives:'The web server: Tomcat with ORDS (outside the database)', t:'ORDS in Tomcat', s:'web gateway', o:'ords',
    what:'Serves the APEX screens over HTTP. It is on the setup path only. When a scheduled automation runs, ORDS is not involved.', own:'ORDS_PUBLIC_USER (its pool login)', see:'Anyone who can reach the web server', ev:'inferred', evNote:'Nothing in the run path uses ORDS. Stopping ORDS during a run was not tried.'},
-  {id:'engine', x:520, y:46, w:210, t:'APEX engine', s:'{apex_schema}', o:'apx',
+  {id:'engine', x:244, y:222, w:256, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'APEX engine', s:'{apex_schema}', o:'apx',
    what:'Saves your automation and works out its next run time. Enabling a scheduled automation creates no scheduler job: it only stores the interval and the next run.', own:'{apex_schema}', see:'Developers, through App Builder', ev:'tested'},
-  {id:'table', x:770, y:46, w:210, t:'Automation settings', s:'interval, next run', o:'apx',
+  {id:'table', x:512, y:222, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'Automation settings', s:'interval, next run', o:'apx',
    what:'APEX keeps each automation\'s interval, status, last run and next run in its own tables. Developers read them through the view APEX_APPL_AUTOMATIONS.', own:'{apex_schema}', see:'Developers (APEX_APPL_AUTOMATIONS) and DBAs', ev:'tested'},
-  {id:'sched', x:20, y:250, w:210, t:'DB scheduler', s:'DBMS_SCHEDULER', o:'sch',
-   what:'The database\'s own job runner. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database.', own:'SYS', see:'DBAs', ev:'tested'},
-  {id:'disp', x:270, y:250, w:210, t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
+  {id:'sched', x:30, y:392, w:180, lives:'Inside the database, owned by SYS', t:'DB scheduler', s:'DBMS_SCHEDULER', o:'sch',
+   what:'The database\'s own job runner: the package DBMS_SCHEDULER, a coordinator process (CJQ0) and job slaves (J000, J001…). It runs every owner\'s jobs, not just APEX\'s: in the lab 26 SYS housekeeping jobs, 18 APEX jobs, 1 ORDS job and your own. It wakes up ORACLE_APEX_AUTOMATIONS on its schedule and runs the one-off jobs it creates, as background sessions inside the database. Open "What else it runs" below the map for examples.', own:'SYS', see:'DBAs', ev:'tested'},
+  {id:'disp', x:244, y:392, w:256, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'ORACLE_APEX_AUTOMATIONS', s:'every 2 min at :05', o:'apx',
    what:'The one permanent job for all automations, created by the APEX installer. It calls WWV_FLOW_AUTOMATION.EXECUTE_DUE_AUTOMATIONS, which reads which automations are due. In the lab each check took about 0.014 s, with 0 failures in over 2,000 runs.', own:'{apex_schema} (created by SYS)', see:'DBAs only. ALL_SCHEDULER_JOBS shows a developer 0 APEX jobs.', ev:'tested'},
-  {id:'oneoff', x:520, y:250, w:210, t:'APEX$AUTOMATION_{automation_id}', s:'one-off, auto-drop', o:'apx',
+  {id:'oneoff', x:512, y:392, w:262, lives:'Inside the database, in APEX\'s own schema {apex_schema}', t:'APEX$AUTOMATION_{automation_id}', s:'one-off, auto-drop', o:'apx',
    what:'Created fresh for each due run, named after the automation\'s ID. It calls WWV_FLOW_AUTOMATION.EXECUTE_AUTOMATION(id, \'Y\', \'Y\', app, workspace, null), runs once and deletes itself (auto_drop = TRUE).', own:'{apex_schema} (created by SYS)', see:'DBAs only, and only for well under a second', ev:'tested'},
-  {id:'code', x:770, y:250, w:210, t:'Your automation code', s:'schema {your_schema}', o:'you',
+  {id:'code', x:802, y:392, w:170, lives:'Inside the database, in your app\'s schema {your_schema}', t:'Your automation code', s:'schema {your_schema}', o:'you',
    what:'APEX sets up your app ({app_id}) and switches to your app\'s schema before running your actions. In the lab the code saw current schema {your_schema}, app {app_id}, APEX user "nobody". The session user showed SYS. APEX then writes the run to APEX_AUTOMATION_LOG.', own:'Your schema (the app\'s parsing schema)', see:'Developers, through APEX_AUTOMATION_LOG and your own tables', ev:'tested'}
 ];
 const EDGES = [['browser','ords'],['ords','engine'],['engine','table'],['sched','disp'],['disp','oneoff'],['oneoff','code']];
 let picked = 'disp';
-function nodeMid(n){ return {x:n.x+n.w/2, y:n.y+32}; }
 function drawMap(lit){
   lit = lit || [];
   const N = Object.fromEntries(NODES.map(n => [n.id, n]));
-  let h = '<text class="lane" x="20" y="30">Setting it up (through the web)</text><text class="lane" x="20" y="234">Running it (inside the database, no web)</text>';
-  EDGES.forEach(([a,b]) => { const A=N[a], B=N[b]; h += `<path class="edge" d="M${A.x+A.w} ${A.y+32} L${B.x} ${B.y+32}"/>`; });
-  const T=N.table, D=N.disp;
-  h += `<path class="edge${lit.includes('disp')?' hot':''}" d="M${T.x+T.w/2} ${T.y+64} L${T.x+T.w/2} 170 L${D.x+D.w/2} 170 L${D.x+D.w/2} ${D.y}"/>`;
-  h += `<text class="note" x="${(T.x+D.x+T.w)/2-40}" y="162">reads what's due</text>`;
-  h += `<text class="note" x="270" y="345">ORDS is not on the running path: nothing here goes through the web</text>`;
+  const H = 56, mid = n => n.y + H / 2;
+  /* where things live: outside the database (web) and inside it, split by owner */
+  let h = `<rect class="zone-db" x="8" y="8" width="984" height="122" rx="14"/><text class="lane" x="22" y="28">Outside the database · the web · setup only</text>`;
+  h += `<rect class="zone" x="20" y="38" width="230" height="84" rx="10"/><text class="lane" x="30" y="55">Your computer</text>`;
+  h += `<rect class="zone" x="270" y="38" width="230" height="84" rx="10"/><text class="lane" x="280" y="55">Web server · Tomcat</text>`;
+  h += `<text class="note" x="524" y="78">ORDS only serves the APEX screens.</text><text class="note" x="524" y="96">It is not on the running path.</text>`;
+  h += `<rect class="zone-db" x="8" y="148" width="984" height="330" rx="14"/><text class="lane" x="22" y="168">Inside the Oracle database · one PDB</text>`;
+  h += `<rect class="zone" x="20" y="180" width="200" height="288" rx="10"/><text class="lane" x="30" y="198">Scheduler · SYS</text>`;
+  h += `<rect class="zone" x="232" y="180" width="550" height="288" rx="10"/><text class="lane" x="512" y="198">{apex_schema} · APEX's own schema</text>`;
+  h += `<rect class="zone" x="792" y="180" width="188" height="288" rx="10"/><text class="lane" x="802" y="198">Your app schema</text>`;
+  h += `<g class="zmore" id="schedZoneMore" tabindex="0" role="button" aria-label="Open: what else the scheduler runs"><rect class="zmore-hit" x="24" y="208" width="192" height="168" rx="8"/>`
+     + `<text class="note" x="32" y="230">It runs every owner's jobs:</text>`
+     + `<text class="s zl" x="36" y="254">· SYS housekeeping: 26</text>`
+     + `<text class="s zl" x="36" y="274">· {apex_schema}: 18</text>`
+     + `<text class="s zl" x="36" y="294">· ORDS_METADATA: 1</text>`
+     + `<text class="s zl" x="36" y="314">· your own jobs</text>`
+     + `<text class="zlink" x="32" y="342">What else it runs ▸</text></g>`;
+  const B = N.browser, O = N.ords, E = N.engine, T = N.table, S = N.sched, D = N.disp, J = N.oneoff, C = N.code;
+  const e = (d, on) => { h += `<path class="edge${on ? ' hot' : ''}" d="${d}"/>`; };
+  e(`M${B.x + B.w} ${mid(B)} L${O.x} ${mid(O)}`);
+  e(`M${O.x + 100} ${O.y + H} L${O.x + 100} ${E.y}`);
+  e(`M${E.x + E.w} ${mid(E)} L${T.x} ${mid(T)}`);
+  e(`M${T.x + T.w / 2} ${T.y + H} L${T.x + T.w / 2} 330 L${D.x + D.w / 2} 330 L${D.x + D.w / 2} ${D.y}`, lit.includes('disp'));
+  h += `<text class="note" x="${D.x + D.w / 2 + 12}" y="322">reads what's due</text>`;
+  h += `<text class="note" x="${O.x + 110}" y="143">① set up through the web</text>`;
+  h += `<text class="note" x="${D.x}" y="380">② runs on its own: no browser, no ORDS</text>`;
+  e(`M${S.x + S.w} ${mid(S)} L${D.x} ${mid(D)}`);
+  e(`M${D.x + D.w} ${mid(D)} L${J.x} ${mid(J)}`);
+  e(`M${J.x + J.w} ${mid(J)} L${C.x} ${mid(C)}`);
   NODES.forEach(n => {
-    h += `<g class="node o-${n.o}${n.id===picked?' picked':''}${lit.includes(n.id)?' lit':''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}">
-      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="64" rx="10"/>
-      <text class="t" x="${n.x+12}" y="${n.y+26}">${esc(n.t)}</text>
-      <text class="s" x="${n.x+12}" y="${n.y+46}">${esc(n.s)}</text></g>`;
+    h += `<g class="node o-${n.o}${n.id===picked?' picked':''}${lit.includes(n.id)?' lit':''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}, ${esc(n.lives)}">
+      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${H}" rx="10"/>
+      <text class="t" x="${n.x+12}" y="${n.y+23}">${esc(n.t)}</text>
+      <text class="s" x="${n.x+12}" y="${n.y+42}">${esc(n.s)}</text></g>`;
   });
   $('#mapSvg').innerHTML = h;
 }
 function showNode(id){
   picked = id; drawMap(); const n = NODES.find(x => x.id === id);
   $('#mapDetail').innerHTML = `<h3>${esc(n.t)}</h3><p>${esc(n.what)}</p>
-    <dl><dt>Owned by</dt><dd>${esc(n.own)}</dd><dt>Who can see it</dt><dd>${esc(n.see)}</dd>
+    <dl><dt>Lives in</dt><dd>${esc(n.lives)}</dd><dt>Owned by</dt><dd>${esc(n.own)}</dd><dt>Who can see it</dt><dd>${esc(n.see)}</dd>
     <dt>Evidence</dt><dd><span class="tag ${n.ev}">${n.ev}</span>${n.evNote ? ' ' + esc(n.evNote) : ''}</dd></dl>`;
 }
-$('#mapSvg').addEventListener('click', e => { const g = e.target.closest('.node'); if (g) showNode(g.dataset.id); });
-$('#mapSvg').addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showNode(g.dataset.id); } });
+const openSched = () => { const d = $('#schedMore'); d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+$('#mapSvg').addEventListener('click', e => { if (e.target.closest('#schedZoneMore')) { openSched(); return; } const g = e.target.closest('.node'); if (g) showNode(g.dataset.id); });
+$('#mapSvg').addEventListener('keydown', e => { if (e.target.closest('#schedZoneMore') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSched(); return; } const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showNode(g.dataset.id); } });
 showNode('disp');
 
 /* ---------- 2. player ---------- */
